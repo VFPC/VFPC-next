@@ -27,6 +27,11 @@ vfpc_*/
 # Docker runtime artifacts
 ############################
 **/data/
+
+# Datos de vFPC ES: las fuentes .txt y los JSON generados si se versionan,
+# para que el kit sea utilizable al clonar el repositorio.
+!spain/data/
+!spain/data/**
 **/volumes/
 **/.docker/
 **/docker-data/

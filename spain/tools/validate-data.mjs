@@ -72,8 +72,8 @@ for (const file of files) {
       for (const key of Object.keys(c)) {
         if (!CONSTRAINT_KEYS.has(key)) fail(cat, `clave desconocida '${key}'`);
       }
-      if (c.dir !== undefined && c.dir !== "odd" && c.dir !== "even") {
-        fail(cat, "dir debe ser 'odd' o 'even'");
+      if (c.dir !== undefined && c.dir !== "ODD" && c.dir !== "EVEN") {
+        fail(cat, "dir debe ser 'ODD' o 'EVEN' (el plugin compara en mayusculas)");
       }
       for (const key of ["min", "max"]) {
         if (c[key] !== undefined && (!Number.isInteger(c[key]) || c[key] < 0 || c[key] > 660)) {

@@ -105,7 +105,9 @@ const buildConstraint = (row, where) => {
     if (dir !== "odd" && dir !== "even") {
       throw new Error(`dir invalido '${row.dir}' (${where})`);
     }
-    constraint.dir = dir;
+    // El plugin compara 'dir' con "EVEN"/"ODD" exactos (Constant.hpp), aunque
+    // en los .txt se escriba en minusculas.
+    constraint.dir = dir.toUpperCase();
   }
   if (row.min) constraint.min = Number(row.min);
   if (row.max) constraint.max = Number(row.max);

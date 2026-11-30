@@ -26,8 +26,9 @@ Reino Unido; `airport?icao=LEMD` devuelve HTTP 400. Por eso aquí se monta un
 | `data/version.json` | Respuesta de `/version` (el plugin se desactiva si no puede leerla) |
 | `data/source/*.csv\|*.txt` | **Fuente de verdad** editable, un fichero por aeródromo |
 | `data/airports/*.json` | JSON generado que consume el plugin |
-| `docs/` | Copia publicable para GitHub Pages: `version` y `airport/<ICAO>`, sin extensión |
-| `tools/Publish-Pages.ps1` | Regenera, valida, reconstruye `docs/` y hace commit + push |
+| `tools/vfpc-es.bat` | Lanzador con menu: generar, validar y publicar |
+| `tools/Publish-DataRepo.ps1` | Regenera, valida, vuelca el repo de datos aparte y hace commit + push allí |
+| `../vfpc-cloud/worker.js` | Adaptador en Freebuff Sites: convierte `airport?icao=XXX` en `airport/XXX` |
 | `tools/csv-to-airports.mjs` | Genera los JSON a partir de los CSV/TXT |
 | `tools/validate-data.mjs` | Valida los JSON contra el esquema que espera el plugin |
 | `tools/Fetch-AipSids.ps1` | Descarga las cartas SID del AIP de ENAIRE de un aeródromo |
@@ -43,6 +44,48 @@ revise cada línea y se añada `note=-`.
 Faltan aeródromos del AIP con cartas SID: **LESU, LEBG, LEBA, LEHC, LEGT y
 LETO**. Otros aeródromos AD 2 no tienen SID publicadas (LEBZ, LESA, GEML, GCGM,
 LEMO, LECU, LEVD, LERL, LELL), así que no aportan puntos de salida.
+
+### Generar los JSON desde los .txt
+
+Los ficheros de `data/source/*.txt` son la fuente de verdad; los JSON de
+`data/airports/` se generan a partir de ellos. Todo se hace con un solo
+lanzador, sin recordar comandos: **doble clic en `tools\vfpc-es.bat`**.
+
+```
+1. Generar los JSON desde los .txt      data/source -> data/airports
+2. Validar los JSON                     comprueba el esquema que espera el plugin
+3. Generar + validar + publicar         ademas sube los datos al repo de datos
+4. Abrir la carpeta de fuentes (.txt)
+```
+
+Tambien acepta el paso como argumento, para automatizar o usar desde otra
+herramienta:
+
+```
+spain\tools\vfpc-es.bat generate
+spain\tools\vfpc-es.bat validate
+spain\tools\vfpc-es.bat publish
+spain\tools\vfpc-es.bat all
+```
+
+El `.bat` necesita **Bun** (`bun --version`); si no lo encuentra lo avisa y
+parase. Equivalente manual, desde la raiz del repositorio:
+
+```powershell
+bun spain/tools/csv-to-airports.mjs
+bun spain/tools/validate-data.mjs
+```
+
+Que hace cada paso:
+
+- `generate`: lee `data/source/*.txt` (y `.csv`), escribe `data/airports/<ICAO>.json`
+  y avisa por consola de los puntos de salida de cada aerodromo. Un error de
+  formato en una linea aborta sin dejar JSON a medias.
+- `validate`: valida los 40 JSON contra el esquema del plugin (`icao`, `sids`,
+  `point`, `constraints`, `dir` en `EVEN`/`ODD`...). Si algo falla, no publiques.
+- `publish`: regenera la copia publica (`version` y `airport/<ICAO>` sin
+  extension), actualiza `vfpc_config.json` y hace commit + push en el repo de
+  datos (`..\vfpc-es-data`). El worker sirve los cambios en ~1 minuto.
 
 ### Editar las fuentes en Sublime Text
 
@@ -146,52 +189,94 @@ con los datos oficiales.
 Puedes marcar varios aeródromos a la vez; los vuelos de aeródromos no marcados
 salen como `OFF`.
 
-## Publicar los datos en GitHub Pages
+## Publicar los datos en un repositorio propio
 
-`docs/` es una copia estática ya en el formato que pide el plugin: `docs/version`
-y `docs/airport/LEMD` (sin extensión, porque el plugin concatena
-`base_url + airport_endpoint + ICAO`). Para actualizarla tras editar
-`data/source`:
+Este repositorio es un fork y no deja activar GitHub Pages en él, así que los
+datos viven en un **repositorio aparte**, pequeño, que sólo contiene lo que el
+plugin descarga:
+
+```
+vfpc-es-data/
+  .nojekyll
+  version
+  airport/LEMD
+  airport/LEBL
+  ...
+  vfpc_config.json
+```
+
+Los ficheros van **sin extensión** porque el plugin concatena
+`base_url + airport_endpoint + ICAO` y `base_url + version_endpoint`; `.nojekyll`
+evita que Pages los procese.
+
+### 1. Crear el repositorio (una sola vez)
+
+En GitHub: **New repository** → nombre `vfpc-es-data` → **Public** → sin README,
+`.gitignore` ni licencia. Usa el nombre **en minúsculas**: las rutas de Pages
+distinguen mayúsculas y así no hay sorpresas.
+
+### 2. Conectar la carpeta local (una sola vez)
+
+El script crea y rellena `..\vfpc-es-data` (hermano de este repositorio), ya
+inicializado en la rama `main`. Después:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\spain\tools\Publish-Pages.ps1
+cd "..\vfpc-es-data"
+git remote add origin https://github.com/USUARIO/vfpc-es-data.git
+git push -u origin main
+```
+
+### 3. Activar Pages (una sola vez)
+
+Settings → Pages → **Deploy from a branch** → rama `main`, carpeta **/(root)** →
+Save. La URL queda `https://USUARIO.github.io/vfpc-es-data/`.
+
+### 4. Publicar cambios
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\spain\tools\Publish-DataRepo.ps1
 ```
 
 El script regenera los JSON (`csv-to-airports.mjs`), valida
-(`validate-data.mjs`), reconstruye `docs/`, escribe `spain/vfpc_config.pages.json`
-con la URL deducida del remoto `origin`, y hace `git add` + `commit` + `push`.
-Opciones: `-DryRun` (no toca git), `-SkipGenerate` (publica los JSON actuales,
-útil sin Bun), `-NoPush`, `-BaseUrl https://usuario.github.io/repo/`,
-`-Message "..."`.
+(`validate-data.mjs`), vuelca `version`, `airport/<ICAO>`, `.nojekyll` y
+`vfpc_config.json` al repo de datos, y hace `git add` + `commit` + `push` allí.
+Opciones: `-RepoDir <ruta>`, `-BaseUrl`, `-SkipGenerate` (publica los JSON
+actuales, útil sin Bun), `-NoPush`, `-DryRun`, `-Message "..."`.
 
-En GitHub: **Settings → Pages → Deploy from a branch**, y elige la rama actual
-con la carpeta `/docs`. El repositorio tiene que ser **público** (Pages desde
-repo privado es de pago). La URL queda como
-`https://USUARIO.github.io/VFPC-next/`.
+### 5. Configuración junto al DLL
 
-Configuración del plugin para ese alojamiento (la genera el script en
-`spain/vfpc_config.pages.json`):
+Copia `vfpc-es-data\vfpc_config.json` junto a `VFPC.dll`. El script lo genera con
+la URL del worker adaptador (`../vfpc-cloud/`, desplegado en Freebuff Sites):
 
 ```json
 "curl": {
-  "base_url": "https://USUARIO.github.io/VFPC-next/",
+  "base_url": "https://vfpc-es-data-g2tc57-preview.freebuff.site/",
   "airport_endpoint": "airport/",
   "version_endpoint": "version"
 }
 ```
 
+El DLL 3.7.2.0 **ignora `airport_endpoint` y `version_endpoint`**: esas cadenas no
+existen en el binario. Pide siempre `{base_url}airport?icao=XXXX` y
+`{base_url}version`, y una URL estática no puede responder distinto según la
+query: Pages redirige `/airport?icao=LEMD` a `/airport/?icao=LEMD`, que es un 404
+en HTML, y el plugin lo registra como `Data Returned But Unreadable`. Por eso
+`base_url` apunta al worker de `vfpc-cloud/`, que traduce la query a
+`/airport/LEMD` y `/version` del repo de datos y devuelve `application/json`. Los
+dos endpoints se quedan en la config para builds nuevos (VFPC-next sí los lee).
+
 Comprobaciones tras el primer despliegue:
 
-- `https://USUARIO.github.io/VFPC-next/version` devuelve JSON con `vfpc_version`.
-- `https://USUARIO.github.io/VFPC-next/airport/LEMD` devuelve el aeródromo.
+- `https://USUARIO.github.io/vfpc-es-data/version` devuelve JSON con `vfpc_version`.
+- `https://USUARIO.github.io/vfpc-es-data/airport/LEMD` devuelve el aeródromo.
 
 Limitaciones: Pages es estático, así que no hay `?icao=` ni el formato
 multiaeródromo `LEMD+LEBL` de vFPC 3.7.x (este DLL pide un aeródromo por
 llamada). Tras cada push, el CDN de Pages tarda unos minutos en refrescar.
 
-Ojo: `spain/data/` está en `.gitignore` (`**/data/`), así que a GitHub sólo sube
-`docs/`. Si quieres versionar también las fuentes, hay que añadir la excepción
-en `.gitignore`.
+Ojo: `spain/data/` está en `.gitignore` (`**/data/`), así que las fuentes `.txt`
+no se versionan en ningún sitio. Si quieres respaldo, se pueden copiar al repo de
+datos en una carpeta `source/` (el plugin no la usa, es sólo copia).
 
 ## Estado de los datos: lee esto antes de usarlo
 
@@ -232,7 +317,7 @@ aparecer en la ruta extraída:
         {
           "dests": ["LE"],
           "nodests": ["GC"],
-          "dir": "odd",
+          "dir": "ODD",
           "min": 200,
           "max": 340,
           "route": ["NANDO2U ..."],
@@ -254,7 +339,10 @@ Semántica (según el código del plugin):
   destinos `LE…`; `["EG"]` cubre `EG…`. Útil para "España", "Canarias", Portugal
   (`LP`), Marruecos (`GM`), Francia (`LF`).
 - `min` / `max` — nivel en **centenas de pies** (`85` = FL085).
-- `dir` — `"odd"` / `"even"` (impar/par).
+- `dir` — `"ODD"` / `"EVEN"` (impar/par). **En mayúsculas en el JSON**: el
+  plugin compara con `EVEN_DIRECTION`/`ODD_DIRECTION` (`Constant.hpp`) y un valor
+  en minúsculas no encaja con ninguna restricción. En los `.txt` se escribe
+  `dir=odd`/`dir=even` y el generador lo pasa a mayúsculas.
 - `route` — alternativas de continuación de ruta; cada cadena es una secuencia
   de puntos separados por espacios.
 - `points` / `nopoints` — puntos que deben / no deben estar en la ruta.
