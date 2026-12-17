@@ -880,10 +880,8 @@ bool CVFPCPlugin::webCall(string url, string& out, std::stop_token st)
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curlCallback);
 
-	const char* user_agent = plugin_config_.user_agent.empty()
-		? "VFPC/4.x (EuroScope)"
-		: plugin_config_.user_agent.c_str();
-	curl_easy_setopt(curl, CURLOPT_USERAGENT, user_agent);
+
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, plugin_config_.user_agent.c_str());
 
 	if (!plugin_config_.header_accept.empty()) {
 		headers = curl_slist_append(

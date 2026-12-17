@@ -2,6 +2,7 @@
 #include "Log.h"
 #include "PluginConfig.h"
 #include "JsonConfigLoader.h"
+#include "VersionInfo.h"
 
 
 // Initialization function that fills out the Config struct
@@ -27,7 +28,19 @@ bool InitialiseConfig(const std::string& filepath, PluginConfig& plugin_config) 
 	plugin_config.version_endpoint = config.VersionEndpoint();
 	plugin_config.timeout_sec = config.CurlTimeoutSec();
 	plugin_config.verify_ssl = config.CurlVerifySSL();
-	plugin_config.user_agent = config.CurlUserAgent();
+
+	plugin_config.user_agent = config.CurlUserAgentTemplate();
+	constexpr char version_token[] = "{version}";
+	constexpr char version[] = VFPC_VERSION_STR;
+
+	auto token_position = plugin_config.user_agent.find(version_token);
+	while (token_position != std::string::npos) {
+		plugin_config.user_agent.replace(
+			token_position, sizeof(version_token) - 1, version);
+		token_position = plugin_config.user_agent.find(
+			version_token, token_position + sizeof(version) - 1);
+	}
+
 	plugin_config.header_accept = config.DefaultHeader("Accept");
 	plugin_config.header_content_type = config.DefaultHeader("Content-Type");
 
