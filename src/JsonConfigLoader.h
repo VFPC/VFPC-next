@@ -83,13 +83,13 @@ public:
 
         // --- spdlog section ---
         if (!validate_section("spdlog", {
-                {"log_directory", FieldType::String,  true, "uk/data/plugin/vfpc/log" },
-                {"max_files",     FieldType::Integer, true, "5"},
-                {"flush_interval_sec", FieldType::Integer, true, "1"},
-                {"pattern",       FieldType::String,  true, "[%Y-%m-%dT%H:%M:%SZ] [%l] %v"},
-                {"level",         FieldType::String,  true, "info"},
-                {"flush_level",   FieldType::String,  true, "info"},
-                {"truncate",      FieldType::Boolean, true, "false"}
+                {"log_directory",       FieldType::String,  true, "uk/data/plugin/vfpc/log" },
+                {"max_files",           FieldType::Integer, true, "5"},
+                {"flush_interval_sec",  FieldType::Integer, true, "1"},
+                {"pattern",             FieldType::String,  true, "[%Y-%m-%dT%H:%M:%SZ] [%l] %v"},
+                {"level",               FieldType::String,  true, "info"},
+                {"flush_level",         FieldType::String,  true, "info"},
+                {"truncate",            FieldType::Boolean, true, "false"}
             })) return false;
 
         warn_unknown_keys_(config_doc_["spdlog"],
@@ -99,18 +99,33 @@ public:
 
         // --- curl section ---
         if (!validate_section("curl", {
-                {"base_url",         FieldType::String,  true, "https://vfpcplugin.org/" },
-                {"airport_endpoint", FieldType::String,  true, "airport?icao=" },
-                {"version_endpoint", FieldType::String,  true, "version" },
-                {"timeout_sec",      FieldType::Integer, true, "30"},
-                {"verify_ssl",       FieldType::Boolean, true, "true"},
-                {"user_agent",       FieldType::String,  true, "VFPC2Plugin/1.0"}
+                {"base_url",            FieldType::String,  true, "https://vfpcplugin.org/" },
+                {"airport_endpoint",    FieldType::String,  true, "airport?icao=" },
+                {"version_endpoint",    FieldType::String,  true, "version" },
+                {"timeout_sec",         FieldType::Integer, true, "30"},
+                {"verify_ssl",          FieldType::Boolean, true, "true"},
+                {"user_agent_template", FieldType::String,  true, kDefaultCurlUserAgentTemplate}
             })) return false;
 
         warn_unknown_keys_(config_doc_["curl"],
             { "base_url", "airport_endpoint", "version_endpoint",
-              "timeout_sec", "verify_ssl", "user_agent", "default_headers" },
-            "section 'curl'");
+              "timeout_sec", "verify_ssl", "user_agent_template",
+              "user_agent","default_headers" },
+              "section 'curl'");
+
+        auto& user_agent_template_value = config_doc_["curl"]["user_agent_template"];
+        const std::string user_agent_template(
+            user_agent_template_value.GetString(),
+            user_agent_template_value.GetStringLength());
+
+        if (user_agent_template.find(kCurlUserAgentVersionToken) == std::string::npos ||
+            user_agent_template.find_first_of("\r\n") != std::string::npos ||
+            user_agent_template.find('\0') != std::string::npos) {
+            add_warning(
+                "Config: invalid curl.user_agent_template. "
+                "Use {version} in a single-line value. Using the default template.");
+            user_agent_template_value.SetString(kDefaultCurlUserAgentTemplate, alloc);
+        }
 
         // --- curl.default_headers ---
         if (!has_object_member_(config_doc_, "curl")) {
@@ -253,7 +268,7 @@ public:
         curl.AddMember("version_endpoint", "version", alloc);
         curl.AddMember("timeout_sec", 30, alloc);
         curl.AddMember("verify_ssl", true, alloc);
-        curl.AddMember("user_agent", "VFPC2Plugin/1.0", alloc);
+        curl.AddMember("user_agent_template", rapidjson::StringRef(kDefaultCurlUserAgentTemplate), alloc);
 
         rapidjson::Value headers(rapidjson::kObjectType);
         headers.AddMember("Accept", "application/json", alloc);
@@ -371,8 +386,8 @@ public:
         return get_bool_("curl", "verify_ssl");
     }
 
-    std::string CurlUserAgent() const {
-        return get_string_("curl", "user_agent");
+    std::string CurlUserAgentTemplate() const {
+        return get_string_("curl", "user_agent_template");
     }
 
     std::string DefaultHeader(const std::string& key) const {
@@ -430,6 +445,11 @@ public:
     }
 
 private:
+
+    inline static constexpr char kDefaultCurlUserAgentTemplate[] =
+        "VFPC/{version} (EuroScope)";
+	inline static constexpr char kCurlUserAgentVersionToken[] = "{version}";
+
     enum class FieldType { String, Integer, Boolean };
 
     struct FieldDefinition {
