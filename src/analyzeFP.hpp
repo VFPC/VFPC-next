@@ -16,6 +16,7 @@
 //==============================================================
 // 1. Includes / forward declarations
 //==============================================================
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <memory>
@@ -153,7 +154,8 @@ public:
 		Pending,
 		Passed,
 		Failed,
-		NotChecked
+		NotChecked,
+		Inconclusive // Validation outcome depends on an unknown engine type.
 	};
 	struct ValidationResult
 	{
@@ -617,6 +619,18 @@ private:
 	// 15. Validation support helpers
 	//==========================================================
 	ValidationResult ValidateFlightPlan_(const FlightPlanRow& row) const;
+	struct EngineTypeEvaluation
+	{
+		char engine_type = '?';
+		ValidationResult result;
+	};
+	std::array<EngineTypeEvaluation, 4> EvaluateUnknownEngineTypes_(
+		const FlightPlanRow& row,
+		const AirportValidationData& validation_data,
+		const ValidationResult& initial_result) const;
+	ValidationResult ConsolidateEngineTypeEvaluations_(
+		const FlightPlanRow& row,
+		const std::array<EngineTypeEvaluation, 4>& evaluations) const;
 	// Validate a prepared row using an already acquired airport snapshot.
 	ValidationResult ValidateFlightPlanForEngineType_(
 		const FlightPlanRow& row,

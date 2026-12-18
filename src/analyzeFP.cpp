@@ -642,6 +642,10 @@ void CVFPCPlugin::OutputValidationResultToConsole_(const ValidationResult& resul
 	SendToConsole("{} {}", callsign, SummaryHeadingFromMnemonic_(result.itemString));
 
 	switch (result.status) {
+	case ValidationStatus::Inconclusive:
+		SendToConsole("Warning: {}", SummaryDetail_(result, VF_WARNINGS));
+		break;
+
 	case ValidationStatus::Passed:
 		if (FieldNeedsAttention_(result, VF_WARNINGS)) {
 			SendToConsole("Warning: {}", SummaryDetail_(result, VF_WARNINGS));
@@ -653,6 +657,11 @@ void CVFPCPlugin::OutputValidationResultToConsole_(const ValidationResult& resul
 
 	case ValidationStatus::Failed:
 	{
+		if (result.itemString == "ERR" && FieldNeedsAttention_(result, VF_WARNINGS)) {
+			SendToConsole("Validation: {}", SummaryDetail_(result, VF_WARNINGS));
+			break;
+		}
+
 		const std::vector<std::pair<ValidationField, std::string>> priority = {
 			{ VF_SYNTAX,       "Syntax" },
 			{ VF_BANS,         "Ban" },
@@ -744,6 +753,8 @@ std::string CVFPCPlugin::TagMnemonicFromResult_(const ValidationResult& result) 
 		// gate separately supplies VFR for eligible non-IFR plans.
 		return result.itemString == "OFF" ? "OFF" : "VFR";
 	}
+	if (result.status == ValidationStatus::Inconclusive) return "WRN";
+	if (result.status == ValidationStatus::Failed && result.itemString == "ERR") return "ERR";
 	// Priority order: most important / most actionable first
 	if (FieldNeedsAttention_(result, VF_SYNTAX)) return "SYN";
 	if (FieldNeedsAttention_(result, VF_BANS)) return "BAN";
@@ -2660,9 +2671,182 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ValidateFlightPlan_(const FlightPlanR
 		return validationResult;
 	}
 
+	if (row.engine_type == "?") {
+		const auto evaluations = EvaluateUnknownEngineTypes_(row, *validation_data,
+			validationResult);
+		for (const auto& evaluation : evaluations) {
+			LOG_DEBUG(
+				"Unknown engine type evaluation: callsign='{}' assumed_type='{}' result='{}' status='{}'",
+				row.callsign,
+				evaluation.engine_type,
+				TagMnemonicFromResult_(evaluation.result),
+				evaluation.result.fields[VF_STATUS].summary);
+		}
+		return ConsolidateEngineTypeEvaluations_(row, evaluations);
+	}
+
 	// Reuse the same immutable airport snapshot for the validation pass.
 	return ValidateFlightPlanForEngineType_(row, *validation_data,
 		std::move(validationResult));
+}
+
+std::array<CVFPCPlugin::EngineTypeEvaluation, 4>
+CVFPCPlugin::EvaluateUnknownEngineTypes_(
+	const FlightPlanRow& row,
+	const AirportValidationData& validation_data,
+	const ValidationResult& initial_result) const
+{
+	// Known GetEngineType() values documented by the EuroScope SDK.
+	constexpr std::array<char, 4> engine_types{ 'P', 'T', 'J', 'E' };
+	std::array<EngineTypeEvaluation, engine_types.size()> evaluations{};
+	FlightPlanRow hypothetical_row = row;
+
+	for (size_t i = 0; i < engine_types.size(); ++i) {
+		hypothetical_row.engine_type = engine_types[i];
+		evaluations[i].engine_type = engine_types[i];
+		evaluations[i].result = ValidateFlightPlanForEngineType_(
+			hypothetical_row, validation_data, initial_result);
+	}
+	return evaluations;
+}
+
+CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
+	const FlightPlanRow& row,
+	const std::array<EngineTypeEvaluation, 4>& evaluations) const
+{
+	const auto& first = evaluations.front().result;
+	const auto all_status = [&](ValidationStatus status) {
+		return std::all_of(evaluations.begin(), evaluations.end(), [status](const auto& e) {
+			return e.result.status == status;
+		});
+	};
+	const bool all_passed = all_status(ValidationStatus::Passed);
+	const bool all_failed = all_status(ValidationStatus::Failed);
+
+	const auto same_field = [&](size_t index) {
+		const auto& f = first.fields[index];
+		return std::all_of(evaluations.begin(), evaluations.end(), [&](const auto& e) {
+			const auto& other = e.result.fields[index];
+			return f.summary == other.summary && f.full == other.full &&
+				f.failure == other.failure && f.prefer_summary == other.prefer_summary;
+		});
+	};
+
+	// Identical complete results need no special explanation or warning.
+	bool identical = all_passed || all_failed;
+	for (size_t i = 0; identical && i < VF_FIELD_COUNT; ++i) {
+		identical = same_field(i);
+	}
+	if (identical) {
+		auto result = first;
+		result.ready = true;
+		result.itemString = TagMnemonicFromResult_(result);
+		return result;
+	}
+
+	auto result = initialiseResults(row.callsign);
+	std::string outcomes;
+	std::string conditional_advice;
+	bool any_advisory = false;
+	for (const auto& evaluation : evaluations) {
+		const auto& evaluated = evaluation.result;
+		const auto mnemonic = TagMnemonicFromResult_(evaluated);
+		if (!outcomes.empty()) outcomes += ", ";
+		outcomes += fmt::format("{}={}", evaluation.engine_type, mnemonic);
+
+		// Keep advisories from successful passes, labelled with the assumption
+		// under which they apply. Never publish hypothetical route alternatives.
+		if (evaluated.status == ValidationStatus::Passed && mnemonic != "OK!") {
+			any_advisory = true;
+			for (const auto field : { VF_WARNINGS, VF_RESTRICTIONS }) {
+				const std::string detail = SummaryDetail_(evaluated, field);
+				if (!detail.empty()) {
+					conditional_advice += fmt::format(" If engine type is {}: {}",
+						evaluation.engine_type, detail);
+				}
+			}
+		}
+	}
+
+	// The normal entry point handles pending/out-of-scope flights. If a
+	// hypothetical pass is nevertheless pending, do not publish a verdict.
+	if (std::any_of(evaluations.begin(), evaluations.end(), [](const auto& e) {
+		return e.result.status == ValidationStatus::Pending;
+	})) {
+		SetPending_(result);
+		return result;
+	}
+
+	bool common_failure = false;
+	for (size_t i = VF_ORIGIN; i < VF_STATUS; ++i) {
+		const auto field = static_cast<ValidationField>(i);
+		if (field == VF_WARNINGS) continue;
+
+		const bool fails_for_every_type = all_failed &&
+			std::all_of(evaluations.begin(), evaluations.end(), [&](const auto& e) {
+				return FieldIndicatesFailure_(e.result.fields[i]) ||
+					(field == VF_SID && e.result.fields[i].summary == "SID Not Recognised");
+			});
+		if (fails_for_every_type) {
+			common_failure = true;
+			if (same_field(i)) {
+				result.fields[i] = first.fields[i];
+			}
+			else {
+				SetField_(result, field, "Failed for all engine types.",
+					"This check fails for every possible engine type. Details may depend on engine type.");
+				result.fields[i].failure = true;
+			}
+		}
+		else if (same_field(i) && !FieldNeedsAttention_(first, field)) {
+			result.fields[i] = first.fields[i];
+		}
+		else if (std::all_of(evaluations.begin(), evaluations.end(), [&](const auto& e) {
+			return e.result.fields[i].summary == "Passed";
+		})) {
+			SetField_(result, field, "Passed", "Passed for all possible engine types.");
+		}
+		else {
+			SetField_(result, field, "Not Checked",
+				"No common result confirmed across all possible engine types.");
+		}
+	}
+
+	if (all_passed) {
+		SetPassed_(result);
+		if (any_advisory) {
+			const std::string message = "Engine type unknown. All possible engine types pass; "
+				"conditional advice applies (" + outcomes + ").";
+			SetField_(result, VF_WARNINGS, message, message + conditional_advice);
+		}
+		else {
+			SetField_(result, VF_WARNINGS, "No Warnings.", "No Warnings.");
+		}
+	}
+	else if (all_failed) {
+		// Preserve an independently confirmed check failure; use a generic
+		// failure if different assumptions fail at different checks.
+		SetFailed_(result, common_failure ? "" : "ERR");
+		const std::string message = "Engine type unknown. No possible engine type passes (" +
+			outcomes + ").";
+		SetField_(result, VF_WARNINGS, message, message);
+		if (!common_failure || TagMnemonicFromResult_(result) == "WRN") {
+			result.itemString = "ERR";
+		}
+	}
+	else {
+		result.ready = true;
+		result.passed = false;
+		result.status = ValidationStatus::Inconclusive;
+		result.itemString = "WRN";
+		SetField_(result, VF_STATUS, "Inconclusive", "Inconclusive");
+		const std::string message = "Engine type unknown. Cannot confirm flight plan validity (" +
+			outcomes + "). Confirm the actual engine type.";
+		SetField_(result, VF_WARNINGS, message, message + conditional_advice);
+	}
+
+	result.itemString = TagMnemonicFromResult_(result);
+	return result;
 }
 
 CVFPCPlugin::ValidationResult CVFPCPlugin::ValidateFlightPlanForEngineType_(
@@ -2906,8 +3090,9 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ValidateFlightPlanForEngineType_(
 		SetFailed_(validationResult, "SID");
 
 		LOG_DEBUG(
-			"ValidateFlightPlan_: callsign='{}' result='SID' status={} reason='route starts with SID point but row.sid is blank' first='{}'",
+			"ValidateFlightPlan_: callsign='{}' engine_type='{}' result='SID' status={} reason='route starts with SID point but row.sid is blank' first='{}'",
 			row.callsign,
+			row.engine_type,
 			static_cast<int>(validationResult.status),
 			first);
 
@@ -3784,8 +3969,9 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ValidateFlightPlanForEngineType_(
 		validationResult.itemString.empty() ? TagMnemonicFromResult_(validationResult)
 		: validationResult.itemString;
 
-	LOG_DEBUG("ValidateFlightPlan_: callsign='{}' result='{}' status={} sid='{}' dest='{}' route='{}'",
+	LOG_DEBUG("ValidateFlightPlan_: callsign='{}' engine_type='{}' result='{}' status={} sid='{}' dest='{}' route='{}'",
 		row.callsign,
+		row.engine_type,
 		SummaryHeadingFromMnemonic_(mnemonic),
 		static_cast<int>(validationResult.status),
 		validationResult.fields[VF_SID].summary,
