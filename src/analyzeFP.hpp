@@ -617,6 +617,11 @@ private:
 	// 15. Validation support helpers
 	//==========================================================
 	ValidationResult ValidateFlightPlan_(const FlightPlanRow& row) const;
+	// Validate a prepared row using an already acquired airport snapshot.
+	ValidationResult ValidateFlightPlanForEngineType_(
+		const FlightPlanRow& row,
+		const AirportValidationData& validation_data,
+		ValidationResult validationResult) const;
 
 	bool NormaliseAndValidateRouteSyntax_(std::vector<std::string>& route,
 		const std::string& origin,

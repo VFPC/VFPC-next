@@ -2615,8 +2615,6 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ValidateFlightPlan_(const FlightPlanR
 		return validationResult;
 	}
 
-	const rapidjson::Value& airport = validation_data->airport_json;
-
 	// ----------------------------------------------------------
 	// 4. Departure runway availability
 	// ----------------------------------------------------------
@@ -2661,6 +2659,18 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ValidateFlightPlan_(const FlightPlanR
 
 		return validationResult;
 	}
+
+	// Reuse the same immutable airport snapshot for the validation pass.
+	return ValidateFlightPlanForEngineType_(row, *validation_data,
+		std::move(validationResult));
+}
+
+CVFPCPlugin::ValidationResult CVFPCPlugin::ValidateFlightPlanForEngineType_(
+	const FlightPlanRow& row,
+	const AirportValidationData& validation_data,
+	ValidationResult validationResult) const
+{
+	const rapidjson::Value& airport = validation_data.airport_json;
 
 	// ----------------------------------------------------------
 	// 5. Basic field checks
