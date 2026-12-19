@@ -2751,24 +2751,76 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
 	std::string outcomes;
 	std::string conditional_advice;
 	bool any_advisory = false;
+
+	// Group identical advisory messages by applicable engine types.
+	struct AdvisoryGroup {
+		std::string detail;
+		std::string engine_types;
+	};
+
+	std::vector<AdvisoryGroup> advisory_groups;
+
 	for (const auto& evaluation : evaluations) {
 		const auto& evaluated = evaluation.result;
 		const auto mnemonic = TagMnemonicFromResult_(evaluated);
+
 		if (!outcomes.empty()) outcomes += ", ";
 		outcomes += fmt::format("{}={}", evaluation.engine_type, mnemonic);
 
-		// Keep advisories from successful passes, labelled with the assumption
-		// under which they apply. Never publish hypothetical route alternatives.
-		if (evaluated.status == ValidationStatus::Passed && mnemonic != "OK!") {
+		// Retain advisories from successful evaluations only.
+		if (evaluated.status == ValidationStatus::Passed &&
+			mnemonic != "OK!") {
+
 			any_advisory = true;
+
 			for (const auto field : { VF_WARNINGS, VF_RESTRICTIONS }) {
 				const std::string detail = SummaryDetail_(evaluated, field);
-				if (!detail.empty()) {
-					conditional_advice += fmt::format(" If engine type is {}: {}",
-						evaluation.engine_type, detail);
+
+				if (detail.empty()) continue;
+
+				auto group = std::find_if(
+					advisory_groups.begin(),
+					advisory_groups.end(),
+					[&](const AdvisoryGroup& entry) {
+						return entry.detail == detail;
+					});
+
+				if (group == advisory_groups.end()) {
+					advisory_groups.push_back({
+						detail,
+						std::string(1, evaluation.engine_type)
+						});
+				}
+				else if (group->engine_types.find(evaluation.engine_type)
+					== std::string::npos) {
+					group->engine_types += evaluation.engine_type;
 				}
 			}
 		}
+	}
+
+	// Format each distinct advisory once.
+	for (const auto& group : advisory_groups) {
+		if (group.engine_types.size() == evaluations.size()) {
+			conditional_advice += " Applies to all engine types: ";
+		}
+		else {
+			conditional_advice += " If engine type is ";
+
+			for (size_t i = 0; i < group.engine_types.size(); ++i) {
+				if (i > 0) {
+					conditional_advice +=
+						(i + 1 == group.engine_types.size())
+						? " or " : ", ";
+				}
+
+				conditional_advice += group.engine_types[i];
+			}
+
+			conditional_advice += ": ";
+		}
+
+		conditional_advice += group.detail;
 	}
 
 	// The normal entry point handles pending/out-of-scope flights. If a
