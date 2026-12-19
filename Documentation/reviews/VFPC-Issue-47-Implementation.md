@@ -1,14 +1,14 @@
 # vFPC — Issue #47: Unknown engine type handling
 
-**Document status:** Implementation record — draft, pending final acceptance testing  
+**Document status:** Implementation record — all five review observations addressed; final committed build and remaining release acceptance decisions pending\
 **Date:** 19 December 2026  
 **Repository:** VFPC/VFPC-next  
 **Issue:** [#47 — Investigate unknown engine types returned by EuroScope and their impact on flight plan validation](https://github.com/VFPC/VFPC-next/issues/47)  
 **Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`  
 **Starting commit:** `acdafdc3`  
-**Companion document:** [Issue #47 test record](VFPC-Issue-47-Test-Record.md)
+**Companion document:** [Issue #47 test record](testing/VFPC-Issue-47-Test-Record.md)
 
-This document describes the implementation through Step 5 (INV result semantics). It records the rationale, design, code changes, controller-facing behaviour and limitations. The test record remains the source of detailed acceptance evidence; this document is not a declaration that issue #47 is closed.
+This document describes the implementation through Step 6 (advisory grouping). It records the rationale, design, code changes, controller-facing behaviour and limitations. The test record remains the source of detailed acceptance evidence; this document is not a declaration that issue #47 is closed.
 
 ## 1. Background and objectives
 
@@ -132,10 +132,25 @@ The consolidation also evaluates individual validation fields rather than merely
 - Checks confirmed as passing across all engine types can be reported as passed.
 - A common failure is preserved when all evaluations fail and that check is confirmed to fail in every evaluation. If details differ, a generic common-failure explanation is used.
 - Where the results differ or a common outcome cannot be established, the full output explains that no common result has been confirmed. A check not reached due to an earlier failure is not treated as passed or as a demonstrated independent failure.
-- Advisories from successful evaluations identify the engine assumption under which they apply.
+- Advisories from successful evaluations identify the engine assumptions under which they apply. Identical displayed details are grouped as described below.
 - Route alternatives from a single hypothetical result are not presented as unconditional instructions. Identical, confirmed failure details can still be retained.
 
 `ValidationStatus::Inconclusive` distinguishes uncertainty from a successful or failed validation. `TagMnemonicFromResult_()` maps this status to the existing warning-colour WRN tag; `OutputValidationResultToConsole_()` reports the warning and its full status.
+
+### 4.2.1 Shared advisory grouping (Step 6)
+
+The identical-complete-result shortcut already returns the common advisory once when all validation fields match. It remains unchanged. However, where complete results differ, the earlier text assembly repeated an identical advisory separately under every applicable engine type.
+
+In `ConsolidateEngineTypeEvaluations_()`, the Step 6 change collects exact non-empty `SummaryDetail_` strings from the warning and restriction fields of successful, warning-bearing evaluations. Each local `AdvisoryGroup` stores the detail and a string of distinct applicable engine-type codes in evaluation order. A vector preserves first occurrence order; an exact detail comparison finds an existing group rather than appending a duplicate. The final formatting pass emits each distinct detail once.
+
+| Applicable types | Example label |
+|---|---|
+| J | If engine type is J: … |
+| P and T | If engine type is P or T: … |
+| P, T and E | If engine type is P, T or E: … |
+| All four | Applies to all engine types: … |
+
+Different details are preserved rather than merged; repeated details within a single engine are deduplicated. Only successful evaluations contribute to this advice, as before. This is exact displayed-detail grouping, not semantic text matching or separation of multiple advisories within a combined detail field. The generic all-pass warning preamble remains unchanged. This change affects presentation only; no validation decision, field-consolidation rule, failure priority, known-engine path, configuration or server data schema changes. It adds no validation passes or network requests.
 
 ### INV — Invalid Flight Plan
 
@@ -259,6 +274,12 @@ New default configuration files contain this option. A valid existing configurat
 
 The effective threshold is included in the startup configuration log. Restart EuroScope after changing the parameter.
 
+### 6.1 Compatibility with existing installations (review confirmation)
+
+Issue #49 concerns the wider upgrade/versioning strategy for existing configuration files. The issue #47 diagnostic setting does not require that migration to be implemented first. The loader recognises the diagnostics section and the threshold member in their respective key lists; absence of either is treated as optional, not as an invalid explicit setting. The default is supplied by the getter without persisting a new member to an existing valid file.
+
+On 19 December a valid installed configuration with the diagnostics section removed was accepted with effective threshold 5 and `.vfpc config` reporting no warnings. Its SHA-256 hash was identical before startup and after shutdown, and parsing afterwards confirmed that the section was still absent. The original configuration was restored and its hash verified. This confirms backward compatibility without rewriting the user's valid file; the wider on-disk configuration migration remains a separate concern. No additional code change was necessary.
+
 ## 7. Changes by implementation step
 
 | Step | Purpose |
@@ -269,12 +290,13 @@ The effective threshold is included in the startup configuration log. Restart Eu
 | 4a | Add the configurable session-warning threshold, defaults and configuration validation. |
 | 4b | Introduce session sampling, deduplication, suppression, notification and session reset. |
 | 5 | Replace the generic all-engine-types-failed ERR outcome with INV, retaining common specific failures and existing plugin-error semantics. |
+| 6 | Group identical advisory detail text by applicable engine type in the non-identical-result consolidation path. |
 
 ### Source responsibilities
 
 | Source file | Changes |
 |---|---|
-| `src/analyzeFP.cpp` | Validation orchestration, hypothetical evaluation, consolidation, tag/console handling (including INV colour, mnemonic and explanation), session observation and notification. |
+| `src/analyzeFP.cpp` | Validation orchestration, hypothetical evaluation, consolidation, tag/console handling (including INV colour, mnemonic and explanation), exact-text advisory grouping, session observation and notification. |
 | `src/analyzeFP.hpp` | Validation helper declarations, `EngineTypeEvaluation`, inconclusive status, diagnostic state and associated members; remove the default ERR argument of `SetFailed_()`. |
 | `src/PluginConfig.h` | Runtime threshold with default value 5. |
 | `src/PluginConfig.cpp` | Load the effective threshold and include it in startup configuration logging. |
@@ -311,10 +333,15 @@ As of 19 December 2026:
 
 - Known-engine regression tests and the main unknown-engine validation scenarios have passed in Sweatbox, including the TLA/N864 examples, confirmed GOSAM failures and recovery following flight-plan corrections.
 - Isolated consolidation tests and the configuration parameter tests have passed.
-- The isolated session-detector test groups have passed. A mixed known/unknown host session correctly produced no configuration warning.
-- The developer subsequently confirmed that the configuration warning was produced during a repeat test; detailed positive-test log evidence has not yet been incorporated into the test record.
-- Step 5 targeted INV tests passed in Sweatbox on 19 December: INV with OER/OER/RST/OER, common OER precedence, confirmed advisory pass, inconclusive result, unconditional OK!, and the known-J OK!/LVL/RST/WRN regression. INV colour, SUMMARY, FULL and final INFO log status were verified. The test build was Release v4.1.2 on local baseline `94a026ab` with uncommitted changes; J-only log evidence confirms the normal path after removing the test override. Final source diff/commit verification remains outstanding.
-- Remaining work includes completing or explicitly tracking the separate INV isolated-input/runtime-error checks and session-warning host acceptance matrix; verifying same-session unknown-to-known revalidation; reviewing the optional threshold's migration compatibility, replaying original issue #47 flights, and considering identical-advisory grouping; reviewing route alternatives, Log Analyser handling of INV/Inconclusive and performance as appropriate; and final production source/build verification. The targeted regression is not final release acceptance.
+- The isolated session-detector test groups have passed. Controlled EGPH Sweatbox sessions on 19 December verified no warning for five aircraft with four distinct designators; one warning for five distinct types; one fresh warning after disconnect/reconnect with six distinct types (no repeated warning, console and WARN log confirmed); a threshold of three producing the actual sampled count of four; a disabled threshold producing no warning while retaining four-pass validation; and no warning with one known J observed first plus five distinct unknown designators. Code review and host tests support the all-unknown diagnostic design without further production changes. Multi-airport host coverage remains outstanding; a sixth type arriving after the warning was covered in the isolated detector test, while continued host polling was verified.
+- The existing-file compatibility review passed: the optional diagnostics section was absent, effective threshold was five, configuration warnings were none, and SHA-256 confirmed the file was unchanged. Issue #49's wider migration is independent.
+- Step 5 targeted INV tests passed in Sweatbox on 19 December: INV with OER/OER/RST/OER, common OER precedence, confirmed advisory pass, inconclusive result, unconditional OK!, and the known-J OK!/LVL/RST/WRN regression. INV colour, SUMMARY, FULL and final INFO log status were verified. The test build was Release v4.1.2 on local baseline `94a026ab` with uncommitted changes; J-only log evidence confirms the normal path after removing the test override. The reviewed INV change and removal of the temporary override were committed locally as `eefdf02a`. The later diagnostic host tests used this commit on a temporary test branch with simulated engine types; the developer confirmed the override was removed, the development branch restored and normal DLL rebuilt. Final release build identification remains outstanding.
+- The original issue #47 report was replayed at EGCC on 19 December using the 13 original flight plans (eight distinct aircraft designators). The clean Release build at `eefdf02a` returned J for all 13; the separate forced-unknown test build at the same baseline matched all logged flight-plan inputs except engine type. Exactly 48 hypothetical evaluations were performed for the 12 eligible plans, with every hypothetical J result and status matching the clean reference. Consolidation returned six OK!, one WRN/Passed, four WRN/Inconclusive, one INV/Failed and one PDG/Pending (no assigned runway). Both tests used current server data; the historical constraint/sector data and unlogged fields are not guaranteed identical.
+- A real example of INV from the report is VIR94JW (A333, EGCC–LEAL, SANBA1R, FL410): P/T/E fail RST and the true-jet reference fails LVL. The consolidated result is INV/Failed with the four outcomes, displayed in red. BAW7892 and SHT3R are true-jet RST failures but become WRN/Inconclusive when their unknown-engine alternatives pass; BAW6AW (J advisory pass) and EZY567 (J unconditional pass) are also inconclusive because P/T/E fail. DLH121 retains the existing WRN/Passed with all four passing with advisories; both console views confirmed the original identical-complete-result shortcut, and Step 6 separately tested grouped advice when complete results differ.
+- The replay confirmed the detector independently of scope activation: a single WARN log entry and console warning reported eight distinct designators with threshold five before EGCC was selected; the normal J run produced no such warning. The EGCC snapshot subsequently triggered 13 revalidations with zero errors. The replay verifies the implemented handling rather than identifying the original EuroScope fault.
+- Step 6 grouping passed ten isolated C++20 assertions. Both controller-facing console views were verified separately with targeted simulator-only inputs: BAW7892 retained WRN/Inconclusive while one explicitly labelled test advisory was shared by P/T/E successful assumptions (J remained RST); DLH121 retained WRN/Passed and displayed the same real airway advisory once as applying to all four engine types when one hypothetical route detail was intentionally changed. The test build at `eefdf02a` with `dirty=true` reproduced all 13 earlier consolidated tags/statuses, including VIR94JW INV, while emitting one eight-designator diagnostic. All 48 hypothetical evaluations were logged; BAW7892's three intentionally injected advice passes were the only changed hypothetical mnemonics.
+- Both temporary test modifications were removed and the production diff reviewed (only `src/analyzeFP.cpp` grouping change, no whitespace errors, no temporary marker). The final normal Release DLL at 18:38:14 UTC (`eefdf02a`, `dirty=true` because Step 6 was uncommitted) reproduced all 13 actual-J input records and every final logged validation field of Test A. Zero hypothetical evaluations, systemic warnings or error/critical messages were recorded. All five colleague review observations have been addressed and tested.
+- Remaining work includes deciding whether to complete or explicitly track the separate INV isolated-input/runtime-error checks and multi-airport detector host acceptance; verifying same-session unknown-to-known revalidation; reviewing route alternatives, Log Analyser handling of INV/Inconclusive and performance as appropriate; and recording final committed/clean build verification. The targeted regression is not final release acceptance.
 
 Before merging or releasing, record the final build/commit identification, complete or explicitly track remaining acceptance checks, and update user-facing validation-result and troubleshooting guidance and the changelog as appropriate.
 
@@ -323,6 +350,6 @@ The implementation record and the test record should accompany the pull request 
 ## 11. References
 
 - EuroScope SDK: `src/EuroScopePlugIn.h` and `lib/EuroScopePlugIn.h`, `GetEngineType()`, lines 856–868 at the investigated baseline.
-- Issue #47 implementation patches: Steps 1, 2, 3, 4a, 4b and 5 (INV).
+- Issue #47 implementation patches: Steps 1, 2, 3, 4a, 4b, 5 (INV) and 6 (advisory grouping).
 - [GitHub issue #47](https://github.com/VFPC/VFPC-next/issues/47).
-- [VFPC-Issue-47-Test-Record.md](VFPC-Issue-47-Test-Record.md).
+- [VFPC-Issue-47-Test-Record.md](testing/VFPC-Issue-47-Test-Record.md).

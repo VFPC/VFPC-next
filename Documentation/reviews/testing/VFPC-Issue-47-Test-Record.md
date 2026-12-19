@@ -4,7 +4,7 @@
 **Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`  
 **Baseline:** `acdafdc3` – Use installed vFPC version in HTTP User-Agent (#48)  
 **Test dates:** 18–19 December 2026 (UTC)\
-**Overall status:** In progress; targeted INV acceptance and known-type regression passed; not yet ready for release.\
+**Overall status:** All five colleague review observations addressed and tested; final known-engine regression passed. Final commit/build identification and remaining release acceptance decisions outstanding.\
 **INV test baseline:** `94a026ab` – Add unknown engine type session diagnostics and test record (local commit; INV changes tested in the working tree).
 
 ## 1. Purpose and scope
@@ -21,7 +21,7 @@ The SDK header in both `lib/EuroScopePlugIn.h` and `src/EuroScopePlugIn.h` (line
 
 ## 2. Test environment and method
 
-- vFPC C++ plugin, Windows / Visual Studio, EuroScope Sweatbox simulator, EGPH on runway 24.
+- vFPC C++ plugin, Windows / Visual Studio, EuroScope Sweatbox simulator, EGPH on runway 24 and EGCC on runway 23R for the original-report replay (Section 9).
 - Server-sourced EGPH airport validation snapshot; trace logging enabled for diagnostic tests.
 - Test flight callsign: RYR86GY.
 - Step 1 tested with normal EuroScope engine types.
@@ -36,9 +36,9 @@ The SDK header in both `lib/EuroScopePlugIn.h` and `src/EuroScopePlugIn.h` (line
 | 1 | Behaviour-preserving refactoring of flight plan validation | Complete – build and regression tests passed |
 | 2 | Four hypothetical engine-type evaluations | Complete – diagnostic tests passed |
 | 3 | Consolidate results, retain advisories and eliminate the fifth pass using `?` | In progress – isolated checks passed; Principal consolidated outcomes, recovery and all six known-type regression scenarios passed; additional diagnostics/transition checks pending |
-| 4 | Warn of a potential systemic EuroScope configuration issue | 4a configuration and 4b isolated detector tests passed; mixed-type host result as expected; positive warning reported by developer; supporting evidence and remaining host checks outstanding |
+| 4 | Warn of a potential systemic EuroScope configuration issue | 4a configuration tests and old-file hash check passed; 4b isolated and single-airport host tests passed (see Section 7); multi-airport host coverage outstanding |
 | 5 | Distinguish confirmed generic validation failure (INV) from plugin error (ERR) | Targeted Sweatbox acceptance, presentation and known-type regression passed; remaining edge cases recorded in Section 8 |
-| 6 | Complete remaining review observations, final regression and documentation | Pending |
+| 6 | Complete remaining review observations, final regression and documentation | Passed – original-report replay (Section 9), advisory grouping and final known-engine regression (Section 10); final release checklist remains |
 
 ## 4. Step 1 – Known-engine-type regression testing
 
@@ -270,7 +270,7 @@ The developer reported that all eight configuration tests passed. IDs below use 
 
 | ID | Configuration | Expected effective value | New parameter warning | Outcome |
 |---|---|---|---|---|
-| D01 | Diagnostics section absent | 5 | No | Pass |
+| D01 | Diagnostics section absent | 5 | No | Pass; repeated with SHA-256 verification on 19 December |
 | D02 | 5 | 5 | No | Pass |
 | D03 | 3 | 3 | No | Pass |
 | D04 | 0 | 0 | No | Pass |
@@ -278,6 +278,23 @@ The developer reported that all eight configuration tests passed. IDs below use 
 | D06 | "abc" | 5 | Yes | Pass |
 | D07 | Parameter absent within diagnostics section | 5 | No | Pass |
 | D08 | New default configuration generated | 5 | No | Pass |
+
+### D01 repeat – Existing installation compatibility (19 December)
+
+Review observation: the new setting must not recreate issue #49 by warning about a missing key in an existing valid configuration. Source diff at `94a026ab` confirms that `diagnostics` and `unknown_engine_type_warning_threshold` are registered in the respective recognised-key lists; the optional section and optional member are validated only if present. The getter supplies the built-in default of 5 if absent. Invalid explicit values retain the non-fatal default warning behaviour. Newly generated default configurations include the setting.
+
+A working copy of the installed `vfpc_config.json` was backed up, the diagnostics section was removed, and the plugin was started and then closed. The developer supplied the SHA-256 before/after comparison and confirmed the section was absent.
+
+| Check | Observed result |
+|---|---|
+| SHA-256 before startup | `4AF9CD86FD465A5F7294EECCD060BDBE85021FDEBFBD3C8F2C875A88461AE2CF` |
+| Hash comparison after closing EuroScope | True (identical) |
+| Parsed file contains diagnostics section | False |
+| Effective warning threshold in startup log | 5 |
+| `.vfpc config` status at 15:50:37 | Config warnings: none (screenshot) |
+| Original configuration restored from backup | True (backup and restored file hashes match) |
+
+**Evidence:** `vfpc-20261219154956.log`, line 1 (Release v4.1.2, Git `94a026ab`, dirty=true, the already-tested pre-commit DLL), lines 20–21 (diagnostics default 5); normal startup and version check. There were no warning/error/critical log entries. The file remained byte-identical and the setting was not written back. No code changes are needed for this compatibility observation; issue #49's broader on-disk migration/versioning strategy remains separate.
 
 ### Step 4b – Detector implementation and test plan
 
@@ -287,15 +304,15 @@ An isolated C++20 harness using the detector methods and minimal host stubs pass
 
 | ID | Scenario | Expected behaviour | Host outcome |
 |---|---|---|---|
-| W01 | One unknown flight or fewer than five distinct types | No systemic configuration warning | Pass for the single-designator INV test sessions (19 December); wider below-threshold matrix not repeated |
-| W02 | Known type observed before threshold/notification | No all-unknown warning | No warning observed as expected in mixed-type session; positive detector test pending |
-| W03 | Five distinct usable types all unknown | One configuration warning, in console and log | Developer confirmed warning in repeat test; detailed positive-test log evidence not yet incorporated |
-| W04 | Continued polling and a sixth unknown type | No repeated warning | Pending |
-| W05 | Multiple flights sharing the same aircraft designator | Count once | Pending |
-| W06 | Disconnect/reconnect and repeat threshold test | Sample and warning reset, one new warning | Pending |
-| W07 | Multi-airport or en-route controller scope | Shared session sampling, no duplicate warning | Pending |
-| W08 | Threshold 3, three distinct types all unknown | One warning at three | Pending |
-| W09 | Threshold 0, at least five unknown types | No systemic warning; validation handling still works | Pending |
+| W01 | One unknown flight or fewer than five distinct types | No systemic configuration warning | Pass – Scenario A, five flights but four distinct unknown designators; earlier single-designator INV sessions also passed |
+| W02 | Known type observed before threshold/notification | No all-unknown warning | Pass – first observation J, followed by five distinct unknown designators in Scenario C; no warning |
+| W03 | Five distinct usable types all unknown | One configuration warning, in console and log | Pass – Scenario B with five, Scenario C with six; exactly one per session; developer confirmed console delivery |
+| W04 | Continued polling and a sixth unknown type | No repeated warning | Pass for continued host polling in B/C; sixth type arriving after warning not separately host-tested (covered in isolated detector tests) |
+| W05 | Multiple flights sharing the same aircraft designator | Count once | Pass – A: five flights / four types, no warning; B: six flights / five types, warning count 5 |
+| W06 | Disconnect/reconnect and repeat threshold test | Sample and warning reset, one new warning | Pass – same process, warning in B and again in C after disconnect |
+| W07 | Multi-airport or en-route controller scope | Shared session sampling, no duplicate warning | Code review: one session-wide state, no airport key; multi-airport host test outstanding |
+| W08 | Threshold 3, at least three distinct types all unknown | One warning reporting actual sample count | Pass – Scenario A; count 4 at notification, one WARN log entry |
+| W09 | Threshold 0, at least five unknown types | No systemic warning; validation handling still works | Pass – Scenario C; six unknown types, 24 hypothetical evaluations, no warning log |
 | W10 | Known-only normal session | No systemic warning, existing results unchanged | Pass in targeted J-only sessions on 19 December; see Section 8 |
 
 ### Host diagnostic test attempt – 19:05 UTC
@@ -304,7 +321,48 @@ Log `vfpc-20261218190542.log`, line 21, confirms effective threshold 5. The sess
 
 The absence of a warning is consistent with the agreed rules: a known engine type already observed suppresses the warning for the session, and blank aircraft designators are excluded. This is not a failed positive-warning test (W03), because five eligible distinct designators with unknown engine types were not observed in a fresh session. Repeat in a new session using a temporary unconditional engine-type override while leaving the real aircraft designators intact.
 
-The developer subsequently confirmed on 18 December that the warning was produced on a repeat test. The corresponding positive-test log has not been supplied in this record, so the precise count, timing, console/log agreement and once-per-session behaviour remain to be evidenced. This is distinct from the eight passed configuration tests in Step 4a.
+The developer subsequently confirmed on 18 December that the warning was produced on a repeat test. The original positive-test log was not supplied; the new 19 December controlled tests below provide separate, stronger host evidence.
+
+### Controlled detector host acceptance – 19 December 2026
+
+The detector diff at `94a026ab` was reviewed against the agreed design. `Observe()` samples original tracked rows (not hypothetical validation passes), filters unusable designators and uses a session-wide set. A known type clears the set and suppresses the warning until disconnect. `TakeWarningCount()` consumes the sample at or above threshold and marks the session warned. `MaybeWarnUnknownEngineTypes_()` sends its console and WARN notification outside the mutex. The sole production call site for `ResetTrackedFlightPlans_()` is in the disconnect path of `OnTimer()`. No changes to detector production logic were required.
+
+The tests used Release v4.1.2 on local baseline `eefdf02a090b79633e05c837d3d74116cf1ca958`, `dirty=true` with a temporary engine-type override on the separate local test branch. All scenario aircraft originated at EGPH on runway 24, using the three developer-supplied files `ScenarioA.txt`, `ScenarioB.txt` and `ScenarioC.txt`. These examples exercise the diagnostic independently of individual route validity; an RTE or WRN on an individual plan does not imply a detector failure.
+
+| Scenario | Flights | Distinct designators | Test intent |
+|---|---:|---|---|
+| A | 5 | A320, A321, A319, B738 (A320 repeated) | Four distinct types despite five flights |
+| B | 6 | A320, A321, A319, B738, B736 (A320 repeated) | Reach threshold of five |
+| C | 6 | A320, A321, A319, B738, A330, B736 | Six distinct; reset and above-threshold sampling |
+
+**Default threshold (5), one uninterrupted plugin process:** the developer connected A, disconnected, connected B, disconnected, and connected C. The observations were all forced to unknown while retaining their filed designators.
+
+| Scenario | Connect (UTC) | Distinct count | Warning (UTC) | Log count | Outcome |
+|---|---|---:|---|---:|---|
+| A | 16:15:50 | 4 | None before disconnect 16:16:36 | 0 | Pass |
+| B | 16:16:50 | 5 | 16:16:52 – 5 distinct | 1 | Pass |
+| C | 16:18:32 | 6 | 16:18:34 – 6 distinct | 1 | Pass |
+
+B remained connected until 16:18:20; C until 16:20:15. No duplicate warnings occurred. The developer confirmed exactly one console warning in each of B and C. The new warning in C demonstrates disconnect reset without restarting the plugin.
+
+**Configurable threshold and mixed-engine tests:**
+
+| Test | Threshold | Scenario | Observed | Outcome |
+|---|---:|---|---|---|
+| W08 | 3 | A | 16:25:25: one warning reporting 4 distinct designators (actual count when timer ran); all five flights subsequently validated | Pass |
+| W09 | 0 | C | Six distinct unknown designators; 24 hypothetical evaluations, six completed aggregate validation results; no systemic warning | Pass |
+| W02 | 5 | C | First observed EZY123JP/A320 retained actual J; the other five distinct aircraft designators returned forced unknown; 20 hypothetical evaluations and one normal known-type pass; no systemic warning | Pass |
+
+The mixed test retained the actual EuroScope engine type only for EZY123JP, instead of overriding it. The first observation was J, followed by five distinct unknowns. This is a stronger test of known-type suppression than a session in which the threshold is never reached. W08 and W09 outcomes are evidenced in the logs; no separate console capture was supplied for these runs.
+
+| Log file | Relevant lines |
+|---|---|
+| `vfpc-20261219161532.log` | 21 (threshold), 37/667 (A connection/disconnect), 41–61 (A observations), 668/1331 (B connection/disconnect), 680–1228 (B observations), 1328 (five-designator warning), 1332/1995 (C connection/disconnect), 1344–1892 (C observations), 1992 (six-designator warning) |
+| `vfpc-20261219162444.log` | 21 (threshold 3), 41–61 (A observations), 66 (warning with 4), 243–664 (five completed results) |
+| `vfpc-20261219162729.log` | 21 (threshold 0), 41–66 (C observations), 260/359/458/595/700/780 (six completed results); no warning |
+| `vfpc-20261219163145.log` | 21 (threshold 5), 41 (actual J), 46–66 (five unknown designators), 286 (known-type OK!), 260/385/522/627/707 (unknown-type consolidated results); no warning |
+
+No error or critical messages were found in the four controlled detector logs. The developer subsequently confirmed removal of the temporary override, return to the issue #47 branch and normal DLL rebuild. The original cause of EuroScope returning unknown remains unconfirmed. Remaining detector coverage: W07 multi-airport host acceptance; sixth distinct type arriving after notification is covered by isolated testing rather than a separately injected host transition. No production changes were required for the detector review observation.
 
 ## 8. Step 5 – INV result semantics and targeted acceptance (19 December 2026)
 
@@ -363,7 +421,7 @@ Screenshots confirm the standard tag colours and existing messages, including th
 | INV-03 | Common failure takes precedence | Pass – all OER produces OER / Failed. |
 | INV-04 | Mixed pass/failure remains inconclusive | Pass – 1200 / FL310 TLA, WRN / Inconclusive. |
 | INV-05 | All pass without warnings | Pass – GOSAM FL240 with unknown type; green OK!. |
-| INV-06 | All pass with common advisory | Conditional advisory case passes (TLA 0100 / FL310); identical advisory common to all four remains a distinct presentation test. |
+| INV-06 | All pass with common advisory | Pass – conditional advisory (TLA 0100 / FL310) and common advisory (DLH121, both console views; Section 10). |
 | INV-07 | Genuine plugin error remains ERR | Existing invalid-version and exception tag branches unchanged by reviewed diff. Internal error not deliberately injected in Sweatbox. |
 | INV-08 | Recovery from INV to a valid flight plan | Pass for recovery to WRN / Passed via OER; unconditional OK! verified separately, not directly from INV in the same flight. |
 | INV-09 | Known engine type ordinary specific validation failures | Pass – J-only LVL, RST, plus OK! and WRN; no hypothetical evaluations. |
@@ -381,9 +439,132 @@ Screenshots confirm the standard tag colours and existing messages, including th
 
 Across completed unknown-type evaluations exactly four hypothetical DEBUG results and one consolidated INFO result were logged. There were no error or critical entries in these four logs; neither the below-threshold unknown sessions nor the normal known-type sessions produced a systemic configuration warning. Initial OFF/PDG outcomes during scope/data acquisition are expected and not completed validation results.
 
-The targeted INV acceptance and known-type regression are successful. This is not final release acceptance: additional isolated inputs, the untested internal-error runtime path, actual issue #47 flight-plan replay, repeated-advisory grouping, configuration migration review, remaining detector checks, wider repository/Log Analyser compatibility, final source diff and final release commit remain open or require an explicit follow-up decision.
+The targeted INV acceptance and known-type regression are successful. The local commit `eefdf02a` contains the reviewed INV changes and removal of the previous temporary override. The optional threshold compatibility and single-airport detector review are also verified (Section 7); no further production changes were needed. This is not final release acceptance: additional isolated inputs, the untested internal-error runtime path, multi-airport detector host coverage, wider repository/Log Analyser compatibility, final source diff and final release commit remain open or require an explicit follow-up decision.
 
-## 9. Final release and PR checklist
+## 9. Step 6 – Replay of actual issue #47 flight plans (19 December 2026)
+
+### 9.1 Original report and replay design
+
+Source: `vfpc-20261203191601.log` (3 December 2026, Release v4.1.1, Git `f80c47a3`, clean). The original log contains 23 first-seen or changed-flight-plan observations of 13 unique callsigns, all departing EGCC and all with `type='?'`. Eight distinct aircraft designators were observed; no known engine type was recorded. The source log shows a change from runway 05L to 23R, flight-plan amendments and a controller override, so the replay selects one documented configuration per callsign rather than reproducing every historical transition.
+
+The simulator input `EGCC-Issue47-Replay.txt` was constructed from the report and the developer's `EGCC_LISTO.txt` template. The callsigns, aircraft, origins, destinations, routes, RFLs and EOBTs are reproduced; runway/SID assignments were verified from the current logs rather than assumed from the scenario format. Stationary simulator positions and squawks are synthetic, and unlogged speed and duration use template values. No original route text was corrected, including EZY567's apparent `SANB1R` token. EIN2KY intentionally remained without a departure runway.
+
+Two runs used the same replay scenario and Release v4.1.2 at baseline `eefdf02a090b79633e05c837d3d74116cf1ca958`, with server data (AIRAC 2612, both EGCC API responses 68,041 bytes; identical content not independently established).
+
+- **Test A:** normal DLL, `dirty=false`, every aircraft identified as J; no override. All 13 plans appeared at 17:35:55 UTC.
+- **Test B:** separate temporary test branch, `dirty=true`, with engine type forced to `?` at the flight-plan row. All 13 plans appeared at 17:44:40 UTC. The scope was initially empty, so OFF and subsequently data-loading PDG were expected; after EGCC snapshot publication at 17:44:43, 13 revalidations completed with zero errors.
+
+All logged input fields in Test A and Test B match the selected original observations, apart from the intentionally controlled engine type. All 12 eligible plans in Test B generated exactly four hypothetical DEBUG results (48 total) and one final consolidated result; the J mnemonic and status matched Test A for all 12. EIN2KY stayed PDG/Pending before hypothetical evaluation, as no runway was assigned.
+
+### 9.2 Results matrix
+
+P/T/J/E columns are the observed hypothetical mnemonics in Test B, not four live flight-plan verdicts. Final status is shown separately because WRN may mean either Passed or Inconclusive.
+
+| Callsign | Aircraft | SID | Original tag | Test A (J) | P | T | J | E | Test B tag / status |
+|---|---|---|---|---|---|---|---|---|---|
+| BAW7892 | A321 | LISTO2R | RST | RST | OK! | OK! | RST | OK! | WRN / Inconclusive |
+| EZY218 | A320 | POL5R | OK!* | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| DLH121 | A343 | SONEX1R | WRN | WRN | WRN | WRN | WRN | WRN | WRN / Passed |
+| RYR613 | B738 | KUXEM1R | OK! | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| EZY54PL | A21N | EKLAD1R | OK! | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| BAW6AW | B772 | SANBA1R | RST | WRN | RST | RST | WRN | RST | WRN / Inconclusive |
+| EZY4AD | A320 | POL5R | OK! | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| VIR94JW | A333 | SANBA1R | RST | LVL | RST | RST | LVL | RST | INV / Failed |
+| EZY9005 | A320 | POL5R | OK! | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| EZY932 | A320 | POL5R | OK! | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| SHT3R | A319 | LISTO2R | RST | RST | OK! | OK! | RST | OK! | WRN / Inconclusive |
+| EZY567 | A320 | SANBA1R | RST | OK! | RST | RST | OK! | RST | WRN / Inconclusive |
+| EIN2KY | A320 | Unassigned | PDG | PDG | – | – | – | – | PDG / Pending |
+
+*EZY218's original OK! was logged for POL4S/runway 05L; the original log records the subsequent change to POL5R/runway 23R but no new tag. The current A/B inputs both use 23R and are directly comparable.*
+
+### 9.3 Acceptance and interpretation
+
+- Six unconditional OK! passes, one confirmed advisory pass (DLH121), four inconclusive warnings, one confirmed invalid plan (VIR94JW) and one pending plan. No completed plan is incorrectly asserted valid when any hypothetical pass fails. There is no ERR.
+- BAW7892 and SHT3R are confirmed RST failures when actual J is known, but remain inconclusive when other assumptions pass. BAW6AW is a J advisory pass (XIDIL absent from filed route but present in extracted points) and EZY567 is a J unconditional pass; both correctly remain inconclusive with unknown engine type because P/T/E fail.
+- VIR94JW confirms a real example for red INV: P/T/E fail RST, J fails LVL, so there is no common proven specific check failure and no possible engine type passes.
+- DLH121 returns WRN/Passed for every engine type and the consolidated INFO field is the existing `Warnings Present.`, consistent with the identical-complete-result shortcut. This was subsequently verified in both console views, including the separate grouped-advice case where complete results differ (Section 10).
+- The new session warning appeared exactly once in Test B at 17:44:40, reporting all eight distinct designators with threshold five, before the airport was selected. The supplied screenshot confirms the console notification and the INV/WRN/OK!/PDG display. Test A emitted no systemic warning. The two results demonstrate that the diagnostic is independent of airport validation readiness.
+- No error or critical messages were found in either new log. The historical and current reference results differ for three original RST cases; these cannot all be attributed exclusively to the engine-type change because the original constraint/sector data and other unlogged inputs are not frozen. This is a controlled replay of the original flight plans, not a recreation of the cause of EuroScope returning unknown.
+- **Outcome: original-report replay passed.** No production code change was required. The temporary forced-unknown override was subsequently removed; the final normal-DLL regression is recorded in Section 10.
+
+### 9.4 Evidence
+
+| File | Lines / detail |
+|---|---|
+| `vfpc-20261203191601.log` | 42–96: all 23 flight-plan observations, original results and amendments. |
+| `EGCC-Issue47-Replay.txt` | 13 original flight plans, eight distinct aircraft designators. |
+| `vfpc-20261219173328.log` | 1 and 21 (clean build and threshold); 44–54 (EGCC data); 55–348 (13 J inputs and final results). |
+| `vfpc-20261219174352.log` | 1 and 21 (dirty test build and threshold); 41–105 (13 unknown input observations and initial OFF); 106 (only systemic warning); 279 (snapshot); 356–1233 (final results including 48 hypothetical evaluations); 1234 (13 attempted, zero errors). |
+| `image(20261219-174547).webp` | Manchester departure list with all 13 tags and console warning reporting eight designators. |
+
+## 10. Step 6 – Advisory message grouping and final known-engine regression (19 December 2026)
+
+### 10.1 Design and source review
+
+The original identical-complete-result shortcut already prevents repeated messages when all validation fields and statuses match. This was confirmed on real flight DLH121 in both console views at 17:51 UTC: all four hypothetical evaluations passed with a warning, and the ordinary airway-level mismatch advisory (filed L975, expected UL975) appeared exactly once.
+
+The colleague's observation also applies when complete results are not identical but some successful evaluations contain the same advisory. Step 6 changes only the advisory text assembly inside `ConsolidateEngineTypeEvaluations_()`: group exact `SummaryDetail_` message text across successful, warning-bearing evaluations, accumulate distinct applicable engine types in P/T/J/E evaluation order and render each distinct message once. One engine retains the existing label; subsets list the applicable codes; all four use “Applies to all engine types:”. Different messages remain separate. The identical-complete-result shortcut, individual validation checks, status/mnemonic logic, and exclusion of failed evaluations from advisory collection are unchanged. Matching is on complete displayed detail strings (not semantic equivalence or partial messages embedded inside a combined field).
+
+The isolated C++20 grouping harness passed ten assertions (no advice, single engine, two or three engines, all four, separate messages, duplicate detail within one engine, exclusion of a failed evaluation, case-sensitive distinct messages and empty detail). It exercises the text-grouping logic in isolation, not the entire DLL. The developer's reviewed production diff was confined to `src/analyzeFP.cpp`; `git diff --check` reported no whitespace errors. No header/configuration changes were required.
+
+### 10.2 Host tests
+
+The Manchester scenario was repeated with the Step 6 change, firstly with only the temporary forced-unknown override (console extracts at 18:20 UTC), then with the narrowly scoped synthetic test inputs below. The 18:20 console shows DLH121's ordinary advisory once, BAW6AW's inconclusive result with J-only advice, and VIR94JW's INV explanation. The separate complete log for this first Step 6 regression was not supplied; the 18:30 targeted session subsequently verified the final tags/statuses for all 13 flights.
+
+| ID | Test | Observed result | Outcome |
+|---|---|---|---|
+| A01 | All complete results identical – DLH121, no injected advisory/details | Existing airway mismatch text once, WRN/Passed; confirmed SUMMARY and FULL before Step 6, and SUMMARY after Step 6 | Pass |
+| A02 | Actual engine-specific advisory – BAW6AW | P=RST, T=RST, J=WRN, E=RST; “If engine type is J: XIDIL absent from filed route.”; WRN/Inconclusive | Pass |
+| A03 | Shared advisory in successful subset – BAW7892; inject identical explicitly labelled test advisory into P/T/E passes, retain J failure | P=WRN, T=WRN, J=RST, E=WRN; one “If engine type is P, T or E: TEMPORARY TEST ONLY: Shared advisory.”; WRN/Inconclusive, SUMMARY and FULL | Pass |
+| A04 | Shared real advisory across all types, differing complete results – DLH121; append test marker to P route detail only | All four WRN/Passed; one “Applies to all engine types: Route advisory: Airway level mismatch: filed L975, expected UL975..”; WRN/Passed, SUMMARY and FULL | Pass |
+| A05 | Distinct messages, two-engine group, duplicate detail for one engine, failed-evaluation exclusion | Verified in isolated C++20 grouping harness; not separate host injections | Pass (isolated) |
+| A06 | INV retained – VIR94JW | INV/Failed, P=RST, T=RST, J=LVL, E=RST | Pass |
+| A07 | Complete Manchester replay with forced unknown and targeted inputs | All 13 final tags and statuses match original Test B; 48 hypothetical DEBUG outcomes, one eight-designator diagnostic, zero errors; BAW7892's three hypothetical pass mnemonics intentionally change to WRN | Pass |
+| A08 | Remove both temporary test modifications; final normal-DLL regression | All 13 logged input rows and every final logged validation field identical to original Test A; actual J, zero hypothetical passes, no systemic warning | Pass |
+
+The targeted test session used Release v4.1.2 at baseline `eefdf02a090b79633e05c837d3d74116cf1ca958` with `dirty=true`. Both test modifications were confined to the simulator test build: force the observed engine type to unknown and inject deliberate differences only in the two named evaluations. The grouped advice thus exercised the non-identical-result path without altering server constraint data. The developer's console output, rather than the INFO summary field, verifies the complete grouped text. The generic “conditional advice applies” preamble and existing doubled punctuation in the route advisory remain unchanged; the following label makes applicability explicit.
+
+In the 18:30 log all 13 first-seen rows match Test B exactly. The 12 eligible plans generated 48 hypothetical evaluations; the only changed hypothetical results are the three intentional BAW7892 synthetic warning passes. All 13 final mnemonics and statuses match Test B, with one systemic warning at 18:30:29 before airport snapshot availability and no error/critical messages.
+
+### 10.3 Final production-source review and known-engine regression
+
+After removing both temporary test sections manually, the developer supplied a diff showing only the reviewed Step 6 grouping change (blob index `17d9cb14..256de137`). `git diff --check` returned nothing; `git grep -n -F "TEMPORARY TEST ONLY" -- src` returned nothing. The normal Release | Win32 DLL was rebuilt and deployed.
+
+The final log `vfpc-20261219183814.log`, starting 18:38:14 UTC, identifies v4.1.2, baseline `eefdf02a`, `dirty=true` because the production grouping change was not yet committed. This is a clean-of-test-code normal DLL, not a clean committed release candidate. Current server data (AIRAC 2612; EGCC API response again 68,041 bytes) was loaded. The 13 input records match Test A exactly, including actual J engine type for every aircraft.
+
+| Callsign | Test A | Final normal DLL | Final status |
+|---|---|---|---|
+| BAW7892 | RST | RST | Failed |
+| EZY218 | OK! | OK! | Passed |
+| DLH121 | WRN | WRN | Passed |
+| RYR613 | OK! | OK! | Passed |
+| EZY54PL | OK! | OK! | Passed |
+| BAW6AW | WRN | WRN | Passed |
+| EZY4AD | OK! | OK! | Passed |
+| VIR94JW | LVL | LVL | Failed |
+| EZY9005 | OK! | OK! | Passed |
+| EZY932 | OK! | OK! | Passed |
+| SHT3R | RST | RST | Failed |
+| EZY567 | OK! | OK! | Passed |
+| EIN2KY | PDG | PDG | Pending |
+
+The comparison was not limited to tags: all final logged fields (including status, SID, destination, exit, route, level, odd/even, restrictions, warnings and bans) match the known-engine reference. Exactly zero hypothetical evaluations, zero systemic warnings and zero error/critical entries were recorded. Revalidation completed for 13 tracked plans with zero errors.
+
+**Outcome: Step 6 advisory grouping and final known-engine regression passed.** All five colleague review observations have now been addressed. This does not establish the original EuroScope configuration cause or settle the remaining release acceptance checklist.
+
+### 10.4 Evidence
+
+| Source | Relevant details |
+|---|---|
+| Developer console extracts, 17:51 and 18:20 UTC | Identical advisory once in SUMMARY and FULL; post-change DLH121, BAW6AW and VIR94JW SUMMARY regression. |
+| Isolated C++20 harness | Ten grouping assertions passed under g++ with warnings enabled and treated as errors. |
+| `vfpc-20261219183010.log` | 1 (test build), 41–105 (13 unknown inputs), 106 (one systemic warning), 447–451 (BAW7892), 746–750 (DLH121), 670 (INV), 356–1233 (all final results), 1234 (13 attempted, zero errors). |
+| Developer console extract, 18:30 UTC | A03 and A04 complete SUMMARY and FULL messages, each shared advisory emitted once. |
+| Developer Git diff/status, after targeted tests | Only production grouping change remains; no TEMPORARY TEST ONLY marker or whitespace error. |
+| `vfpc-20261219183814.log` | 1 (normal, uncommitted build), 41–101 (all 13 J inputs), 278 (snapshot), 300–560 (final result fields), 561 (13 attempted, zero errors). |
+
+## 11. Final release and PR checklist
 
 - [x] Step 1 known-engine regression tests confirmed.
 - [x] Step 2 unknown-engine diagnostic scenarios completed.
@@ -395,13 +576,18 @@ The targeted INV acceptance and known-type regression are successful. This is no
 - [ ] Additional Step 3 route-suggestion, same-session transition and Log Analyser checks completed or tracked for follow-up.
 - [x] Step 4a configuration parameter tests passed.
 - [x] Step 4b isolated detector checks passed.
-- [x] Step 4b DLL built and normal/mixed host path tested; positive warning reported by developer.
-- [ ] Detailed positive warning evidence and remainder of Step 4b host matrix completed or tracked.
+- [x] Step 4a backward compatibility repeated: diagnostics absent, effective threshold 5, no warnings, unchanged SHA-256, backup restored.
+- [x] Step 4b single-airport host acceptance evidenced for W01–W06 and W08–W10, including default/alternate/disabled thresholds and known-type suppression.
+- [ ] W07 multi-airport host coverage completed or tracked; W04 sixth-after-warning isolated rather than separate host injection.
 - [x] Temporary single-aircraft test override removed for Step 3 known-type regression build.
 - [x] Targeted Step 5 INV Sweatbox acceptance and J-only regression passed.
-- [ ] Verify final production diff excludes all temporary test code; rebuild recorded final release candidate.
-- [ ] Remaining INV matrix, original issue #47 real-flight replay, advisory grouping and configuration compatibility review completed or tracked.
-- [ ] Final regression testing with unmodified EuroScope engine types.
+- [x] Final Step 6 production diff reviewed; both temporary test modifications removed, normal Release DLL rebuilt.
+- [ ] Rebuild the final committed release candidate and record clean build identification.
+- [x] Configuration threshold compatibility and all-unknown detection review resolved without additional production code changes.
+- [x] Original issue #47 flight-plan replay: known-J reference and forced-unknown comparison passed; actual INV, mixed outcomes, advisory pass, pending and eight-designator diagnostic verified.
+- [x] Repeated/shared advisory grouping tested (ten isolated assertions; common and subset applicability in SUMMARY/FULL).
+- [ ] Remaining INV edge cases completed or explicitly tracked for follow-up.
+- [x] Final regression with unmodified EuroScope engine types: all 13 input rows and complete logged result fields match Test A; zero hypothetical evaluations, systemic warnings or errors.
 - [ ] Review logging, performance and vFPC Log Analyser compatibility.
 - [ ] Update user-facing validation-result and troubleshooting documentation, changelog and release notes as applicable.
 - [ ] Record final build/commit identifier and test evidence.
@@ -409,4 +595,8 @@ The targeted INV acceptance and known-type regression are successful. This is no
 
 **Conclusion as at 18 December 2026:** The independent engine-type evaluations and four principal consolidated outcomes (unconditional pass, advisory pass, inconclusive, and specific confirmed failure) are verified in Sweatbox. The generic all-failed ERR outcome had been verified only in the isolated Step 3 harness at this date. The false RST has been eliminated in both TLA tests while retaining the conditional jet advisory and identifying inconclusive validation. The GOSAM tests preserve valid results and confirmed route and direction failures. Recovery from both independent errors is verified. All six known-engine-type regression scenarios are verified with type J, including recovery from three failures, without invoking the hypothetical path. All eight configuration tests and isolated detector checks are reported passed. Additional diagnostics/transition and Log Analyser checks, host warning tests and final regression testing are outstanding. The cause of the original user's unknown engine types remains unconfirmed.
 
-**Update as at 19 December 2026:** The previously proposed generic ERR has been replaced by red INV, while common specific failures remain preferred. The new result and recovery sequence were verified in both console views (INV) and in the logs; an unconditional OK! and actual J regression were also verified. Remaining acceptance and review work is explicitly listed above; the issue is not yet ready for handover or release.
+**Update as at 19 December 2026:** The previously proposed generic ERR has been replaced by red INV, while common specific failures remain preferred. The new result and recovery sequence were verified in both console views (INV) and in the logs; an unconditional OK! and actual J regression were also verified. The subsequent compatibility test confirmed absent optional configuration without a warning or rewrite, and controlled detector tests confirmed threshold, deduplication, reset, repeat suppression and mixed-type suppression. Remaining acceptance and review work is explicitly listed above; the issue is not yet ready for handover or release.
+
+**Further update, 19 December 2026:** The original EGCC report has been replayed using 13 original flight plans. All 12 eligible hypothetical J evaluations matched the normal DLL reference; the consolidated results retained confirmed passes and uncertainty appropriately and produced INV for VIR94JW. One systemic warning reported all eight distinct unknown aircraft designators. The original root cause remains unconfirmed; advisory grouping and final acceptance are still outstanding.
+
+**Final Step 6 update, 19 December 2026:** All five colleague review observations are addressed and the core host acceptance and final known-engine regression passed. The final Step 6 code is still uncommitted at the time of this evidence. The outstanding review/acceptance decisions and clean committed release build must be recorded before handover/release.
