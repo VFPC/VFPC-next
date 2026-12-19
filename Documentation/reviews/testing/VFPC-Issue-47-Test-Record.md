@@ -4,7 +4,7 @@
 **Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`  
 **Baseline:** `acdafdc3` – Use installed vFPC version in HTTP User-Agent (#48)  
 **Test dates:** 18–19 December 2026 (UTC)\
-**Overall status:** All five colleague review observations addressed and tested; final known-engine regression passed. Final commit/build identification and remaining release acceptance decisions outstanding.\
+**Overall status:** Agreed functional testing complete; all five review observations addressed, final regression passed and clean committed build verified. Ready for colleague review, not a public release approval.\
 **INV test baseline:** `94a026ab` – Add unknown engine type session diagnostics and test record (local commit; INV changes tested in the working tree).
 
 ## 1. Purpose and scope
@@ -38,7 +38,7 @@ The SDK header in both `lib/EuroScopePlugIn.h` and `src/EuroScopePlugIn.h` (line
 | 3 | Consolidate results, retain advisories and eliminate the fifth pass using `?` | In progress – isolated checks passed; Principal consolidated outcomes, recovery and all six known-type regression scenarios passed; additional diagnostics/transition checks pending |
 | 4 | Warn of a potential systemic EuroScope configuration issue | 4a configuration tests and old-file hash check passed; 4b isolated and single-airport host tests passed (see Section 7); multi-airport host coverage outstanding |
 | 5 | Distinguish confirmed generic validation failure (INV) from plugin error (ERR) | Targeted Sweatbox acceptance, presentation and known-type regression passed; remaining edge cases recorded in Section 8 |
-| 6 | Complete remaining review observations, final regression and documentation | Passed – original-report replay (Section 9), advisory grouping and final known-engine regression (Section 10); final release checklist remains |
+| 6 | Complete remaining review observations, final regression and documentation | Passed – original-report replay (Section 9), advisory grouping and final known-engine regression (Section 10); clean committed build and handover disposition verified (Section 11) |
 
 ## 4. Step 1 – Known-engine-type regression testing
 
@@ -564,7 +564,53 @@ The comparison was not limited to tags: all final logged fields (including statu
 | Developer Git diff/status, after targeted tests | Only production grouping change remains; no TEMPORARY TEST ONLY marker or whitespace error. |
 | `vfpc-20261219183814.log` | 1 (normal, uncommitted build), 41–101 (all 13 J inputs), 278 (snapshot), 300–560 (final result fields), 561 (13 attempted, zero errors). |
 
-## 11. Final release and PR checklist
+## 11. Final committed build and handover disposition
+
+The agreed functional scope is complete. The developer elected on 19 December 2026 to stop further functional testing and treat additional coverage as non-blocking follow-up for colleague review. This is not a declaration that every possible edge case has been tested or that the plugin is approved for release.
+
+### 11.1 Committed source and startup verification
+
+| Commit | Description |
+|---|---|
+| `94a026ab` | Add unknown engine type session diagnostics and test record |
+| `eefdf02a` | Introduce INV validation result and remove temporary engine type override |
+| `ed7e2f27` | Consolidate identical advisories across hypothetical engine types |
+| `754eafb4` | Document issue 47 implementation and regression testing |
+
+The production branch was confirmed at `754eafb4`, four commits ahead of its remote tracking branch, with a clean working tree. The final code change was committed as `ed7e2f27`. The first startup at 18:52:18 reported the previous build identity (`eefdf02a`, `dirty=true`); the developer repeated the Release | Win32 rebuild and redeployment, correcting the discrepancy.
+
+The subsequent startup log `vfpc-20261219185515.log` line 1 records:
+
+```text
+[2026-12-19 18:55:15Z] [info] VFPC startup: version=4.1.2 dll_version=4.1.2.0 configuration=Release git=754eafb4f3dec220ec7e3725bc24e95ea730ee1c dirty=false
+```
+
+The log confirms threshold 5, successful version API response and orderly shutdown; no error or critical entries. This is **clean committed build/startup verification**, not a new flight-plan regression run. The functional regression evidence remains the normal test at 18:38:14 (Section 10), with the same reviewed production code before its commit. Subsequent documentation-only commits do not change that tested source.
+
+### 11.2 Colleague review observations — disposition
+
+| Observation | Disposition and evidence |
+|---|---|
+| ERR used for both plugin error and confirmed generic invalid plan | Resolved: INV separates generic confirmed invalidity from internal ERR; red tag and FULL/SUMMARY tested, including VIR94JW (Sections 8–9). |
+| New threshold could reintroduce issue #49 config warning | Resolved: optional default 5, known keys recognised, existing file absent diagnostics produces no warning and unchanged SHA-256; invalid explicit values default with warning (Section 7). |
+| Detect all-unknown condition | Resolved for the agreed scope: distinct designator threshold, default/alternate/disabled settings, known-type suppression, one warning per session, reset and original-log replay verified (Sections 7 and 9). Original EuroScope fault not confirmed. |
+| Replay actual flights from issue #47 | Resolved: 13 original EGCC plans, 12 eligible and one pending; all 48 hypothetical evaluations and reference comparison, all final normal J result fields matched (Sections 9–10). |
+| Repeated advisory text | Resolved: identical-result shortcut retained, exact displayed-detail grouping in differing-result path; isolated assertions and simulator console tests for subset and all four applicability passed (Section 10). |
+
+### 11.3 Deferred additional coverage (non-blocking for colleague review)
+
+| Follow-up | Current evidence and remaining work |
+|---|---|
+| Multi-airport/en-route host test W07 | Detector state is session-wide by code review; threshold, reset and single-airport host testing passed. Two-airport scenario prepared but not executed. W04 sixth-after-warning covered in isolated harness, not a separately injected host arrival. |
+| Same-session unknown-to-known validation transition | Fingerprint includes engine type; known-first suppression and separate normal/unknown runs tested. Explicit same-flight transition within a live session remains untested. |
+| Route alternatives with differing hypothetical outcomes | TLA FULL/SUMMARY tested; no unconditional hypothetical alternatives observed. Dedicated route-error alternative case remains. |
+| Remaining INV edge cases | Common failure and mixed specific failures, red INV and recovery through OER to WRN/Passed verified. Four distinct failure codes as a separate isolated input, direct same-flight INV-to-unconditional-OK recovery and deliberate internal error injection remain untested. Existing ERR error paths unchanged by review. |
+| Log Analyser compatibility and performance | Normal INFO result and DEBUG hypotheses inspected in plugin logs; dedicated analyser compatibility and performance benchmark not run. |
+| User-facing release documentation | Update validation results (INV/WRN), diagnostics/troubleshooting guidance, changelog and release notes as appropriate before public release. |
+
+No additional test execution was claimed or new GitHub follow-up issues created. These items may be scheduled separately; they do not block sending the implementation and evidence to the colleague. Public release and merge remain subject to the repository's review and release process.
+
+## 12. Handover checklist
 
 - [x] Step 1 known-engine regression tests confirmed.
 - [x] Step 2 unknown-engine diagnostic scenarios completed.
@@ -573,25 +619,25 @@ The comparison was not limited to tags: all final logged fields (including statu
 - [x] Step 3 TLA/N864 conditional-advisory and inconclusive Sweatbox results verified.
 - [x] Step 3 recovery from OER and RTE verified.
 - [x] Step 3 known-engine regression tests R01–R06 passed.
-- [ ] Additional Step 3 route-suggestion, same-session transition and Log Analyser checks completed or tracked for follow-up.
+- [x] Additional Step 3 route-suggestion, same-session transition and Log Analyser checks explicitly documented as follow-up (Section 11.3).
 - [x] Step 4a configuration parameter tests passed.
 - [x] Step 4b isolated detector checks passed.
 - [x] Step 4a backward compatibility repeated: diagnostics absent, effective threshold 5, no warnings, unchanged SHA-256, backup restored.
 - [x] Step 4b single-airport host acceptance evidenced for W01–W06 and W08–W10, including default/alternate/disabled thresholds and known-type suppression.
-- [ ] W07 multi-airport host coverage completed or tracked; W04 sixth-after-warning isolated rather than separate host injection.
+- [x] W07 multi-airport host coverage and W04 separate host injection explicitly documented as follow-up (Section 11.3), not marked tested.
 - [x] Temporary single-aircraft test override removed for Step 3 known-type regression build.
 - [x] Targeted Step 5 INV Sweatbox acceptance and J-only regression passed.
 - [x] Final Step 6 production diff reviewed; both temporary test modifications removed, normal Release DLL rebuilt.
-- [ ] Rebuild the final committed release candidate and record clean build identification.
+- [x] Rebuild the final committed review build and record clean build identification (`754eafb4`, dirty=false).
 - [x] Configuration threshold compatibility and all-unknown detection review resolved without additional production code changes.
 - [x] Original issue #47 flight-plan replay: known-J reference and forced-unknown comparison passed; actual INV, mixed outcomes, advisory pass, pending and eight-designator diagnostic verified.
 - [x] Repeated/shared advisory grouping tested (ten isolated assertions; common and subset applicability in SUMMARY/FULL).
-- [ ] Remaining INV edge cases completed or explicitly tracked for follow-up.
+- [x] Remaining INV edge cases explicitly documented as follow-up (Section 11.3), not marked tested.
 - [x] Final regression with unmodified EuroScope engine types: all 13 input rows and complete logged result fields match Test A; zero hypothetical evaluations, systemic warnings or errors.
-- [ ] Review logging, performance and vFPC Log Analyser compatibility.
-- [ ] Update user-facing validation-result and troubleshooting documentation, changelog and release notes as applicable.
-- [ ] Record final build/commit identifier and test evidence.
-- [ ] Link this test record in the PR description and reference issue #47.
+- [x] Additional logging/Log Analyser compatibility and performance work explicitly documented as follow-up.
+- [ ] Before public release: update user-facing validation-result and troubleshooting documentation, changelog and release notes as applicable.
+- [x] Record final build/commit identifier and test evidence (Sections 10–11).
+- [ ] Commit final documentation, push the branch and provide colleague review/PR link referencing issue #47.
 
 **Conclusion as at 18 December 2026:** The independent engine-type evaluations and four principal consolidated outcomes (unconditional pass, advisory pass, inconclusive, and specific confirmed failure) are verified in Sweatbox. The generic all-failed ERR outcome had been verified only in the isolated Step 3 harness at this date. The false RST has been eliminated in both TLA tests while retaining the conditional jet advisory and identifying inconclusive validation. The GOSAM tests preserve valid results and confirmed route and direction failures. Recovery from both independent errors is verified. All six known-engine-type regression scenarios are verified with type J, including recovery from three failures, without invoking the hypothetical path. All eight configuration tests and isolated detector checks are reported passed. Additional diagnostics/transition and Log Analyser checks, host warning tests and final regression testing are outstanding. The cause of the original user's unknown engine types remains unconfirmed.
 
@@ -600,3 +646,5 @@ The comparison was not limited to tags: all final logged fields (including statu
 **Further update, 19 December 2026:** The original EGCC report has been replayed using 13 original flight plans. All 12 eligible hypothetical J evaluations matched the normal DLL reference; the consolidated results retained confirmed passes and uncertainty appropriately and produced INV for VIR94JW. One systemic warning reported all eight distinct unknown aircraft designators. The original root cause remains unconfirmed; advisory grouping and final acceptance are still outstanding.
 
 **Final Step 6 update, 19 December 2026:** All five colleague review observations are addressed and the core host acceptance and final known-engine regression passed. The final Step 6 code is still uncommitted at the time of this evidence. The outstanding review/acceptance decisions and clean committed release build must be recorded before handover/release.
+
+**Handover conclusion, 19 December 2026:** The agreed functional testing is complete. Clean committed Release startup at 18:55:15 shows `754eafb4f3dec220ec7e3725bc24e95ea730ee1c` and `dirty=false`. All five observations are addressed with recorded evidence. Additional coverage and public-release work are explicitly documented in Section 11.3 and are not asserted complete. The branch is ready for colleague review after final documentation is committed and pushed.
