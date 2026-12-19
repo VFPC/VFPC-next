@@ -4409,6 +4409,8 @@ FlightPlanRow CVFPCPlugin::BuildFlightPlanRow_(const EuroScopePlugIn::CFlightPla
 	row.is_ifr = IsIfrFlightPlan_(flightPlan);
 	row.aircraft_type = flightPlan.GetFlightPlanData().GetAircraftFPType();
 	row.engine_type = flightPlan.GetFlightPlanData().GetEngineType();
+	// TEMPORARY TEST ONLY
+	row.engine_type = '?';
 
 	// NEW: EuroScope extracted/assigned departure runway
 	row.departure_rwy = to_upper(flightPlan.GetFlightPlanData().GetDepartureRwy());
@@ -4459,8 +4461,77 @@ string CVFPCPlugin::BuildFlightPlanFingerprint_(const FlightPlanRow& row) const
 		(row.is_ifr ? "I" : "V");
 }
 
+void CVFPCPlugin::EngineTypeDiagnosticState::Observe(
+	const FlightPlanRow& row, int threshold)
+{
+	if (threshold <= 0 || warning_emitted || known_type_seen || row.callsign.empty()) {
+		return;
+	}
+
+	// A known engine type is evidence that the aircraft lookup is functioning.
+	// Never count the hypothetical engine types used by validation.
+	if (row.engine_type == "P" || row.engine_type == "T" ||
+		row.engine_type == "J" || row.engine_type == "E") {
+		known_type_seen = true;
+		unknown_aircraft_types.clear();
+		return;
+	}
+	if (row.engine_type != "?") return;
+
+	// Count distinct usable filed aircraft designators, not callsigns or
+	// repeated tag callbacks. Exclude blank/unknown/ZZZZ placeholders.
+	std::string designator = to_upper(row.aircraft_type);
+	const auto first = designator.find_first_not_of(" \t\r\n");
+	if (first == std::string::npos) return;
+	const auto last = designator.find_last_not_of(" \t\r\n");
+	designator = designator.substr(first, last - first + 1);
+	if (designator == "ZZZZ" || designator.size() < 2 || designator.size() > 4 ||
+		!std::all_of(designator.begin(), designator.end(), [](char ch) {
+			return (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
+		})) {
+		return;
+	}
+	unknown_aircraft_types.insert(std::move(designator));
+}
+
+std::size_t CVFPCPlugin::EngineTypeDiagnosticState::TakeWarningCount(int threshold)
+{
+	if (threshold <= 0 || warning_emitted || known_type_seen ||
+		unknown_aircraft_types.size() < static_cast<std::size_t>(threshold)) {
+		return 0;
+	}
+
+	const auto count = unknown_aircraft_types.size();
+	warning_emitted = true;
+	unknown_aircraft_types.clear();
+	return count;
+}
+
+void CVFPCPlugin::MaybeWarnUnknownEngineTypes_()
+{
+	std::size_t count = 0;
+	{
+		std::lock_guard<std::mutex> g(tracked_flightplans_mtx_);
+		count = engine_type_diagnostic_.TakeWarningCount(
+			plugin_config_.unknown_engine_type_warning_threshold);
+	}
+	if (count == 0) return;
+
+	// Notify from the coordinator, never from a tag callback or under a lock.
+	const auto message = fmt::format(
+		"EuroScope has returned an unknown engine type for all {} distinct aircraft "
+		"designators sampled. This may indicate an aircraft data configuration issue. "
+		"Please check that ICAO_Aircraft.txt is correctly configured.",
+		count);
+	LOG_WARN("{}", message);
+	SendToConsole(vfpc::urgent, "{}", message);
+}
+
 void CVFPCPlugin::ProcessTrackedFlightPlan_(const FlightPlanRow& row)
 {
+	const bool observe_engine_type =
+		plugin_config_.unknown_engine_type_warning_threshold > 0 &&
+		GetConnectionType() != EuroScopePlugIn::CONNECTION_TYPE_NO;
 	const auto now = std::chrono::steady_clock::now();
 	const std::string fingerprint = BuildFlightPlanFingerprint_(row);
 
@@ -4468,6 +4539,10 @@ void CVFPCPlugin::ProcessTrackedFlightPlan_(const FlightPlanRow& row)
 
 	{
 		std::lock_guard<std::mutex> g(tracked_flightplans_mtx_);
+		if (observe_engine_type) {
+			engine_type_diagnostic_.Observe(row,
+				plugin_config_.unknown_engine_type_warning_threshold);
+		}
 		auto it = tracked_flightplans_.find(row.callsign);
 		if (it == tracked_flightplans_.end())
 		{
@@ -4665,6 +4740,7 @@ void CVFPCPlugin::ResetTrackedFlightPlans_()
 	{
 		std::lock_guard<std::mutex> g(tracked_flightplans_mtx_);
 		tracked_flightplans_.clear();
+		engine_type_diagnostic_ = {};
 	}
 
 	{
@@ -6939,6 +7015,8 @@ void CVFPCPlugin::OnTimer(int Counter)
 			disconnect_cleanup_done_ = false;
 			LOG_INFO("User connected to EuroScope...");
 		}
+		// Sample callbacks first, then issue at most one diagnostic per session.
+		MaybeWarnUnknownEngineTypes_();
 		// Priming can change activity without the dialog callback.
 		// Refresh before accepting completed airport data.
 		const auto now = std::chrono::steady_clock::now();

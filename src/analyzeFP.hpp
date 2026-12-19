@@ -24,6 +24,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <fmt/format.h>
 #include <Windows.h>
@@ -821,6 +822,18 @@ private:
 
 	void ProcessTrackedFlightPlan_(const FlightPlanRow& row);
 
+	// Session-level aircraft data diagnostic, independent of validation.
+	struct EngineTypeDiagnosticState
+	{
+		bool known_type_seen = false;
+		bool warning_emitted = false;
+		std::unordered_set<std::string> unknown_aircraft_types;
+
+		void Observe(const FlightPlanRow& row, int threshold);
+		std::size_t TakeWarningCount(int threshold);
+	};
+	void MaybeWarnUnknownEngineTypes_();
+
 	void StoreAndLogValidationResult_(const FlightPlanRow& row,
 		ValidationResult result);
 
@@ -899,6 +912,7 @@ private:
 	std::mutex tracked_flightplans_mtx_;
 	std::unordered_map<std::string, TrackedFlightPlan>
 		tracked_flightplans_;
+	EngineTypeDiagnosticState engine_type_diagnostic_; // tracked_flightplans_mtx_
 
 	ResultsView console_results_view_ = ResultsView::Summary;
 

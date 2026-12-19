@@ -44,6 +44,10 @@ bool InitialiseConfig(const std::string& filepath, PluginConfig& plugin_config) 
 	plugin_config.header_accept = config.DefaultHeader("Accept");
 	plugin_config.header_content_type = config.DefaultHeader("Content-Type");
 
+	// --- Diagnostics ---
+	plugin_config.unknown_engine_type_warning_threshold =
+		config.UnknownEngineTypeWarningThreshold();
+
     
 	JsonConfigLoader::ColourRGB red = config.Red();
 	JsonConfigLoader::ColourRGB amber = config.Amber();
@@ -95,6 +99,10 @@ void LogConfiguration(const PluginConfig& pc)
 	LOG_INFO("  user_agent           = {}", pc.user_agent);
 	LOG_INFO("  Accept               = {}", pc.header_accept);
 	LOG_INFO("  Content-Type         = {}", pc.header_content_type);
+
+	LOG_INFO("DIAGNOSTICS:");
+	LOG_INFO("  unknown_engine_type_warning_threshold = {}",
+		pc.unknown_engine_type_warning_threshold);
 
 	if (!pc.config_warnings.empty()) {
 		LOG_WARN("{} configuration setting(s) defaulted:",
