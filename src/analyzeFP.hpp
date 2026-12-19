@@ -853,7 +853,7 @@ private:
 
 	void SetPassed_(ValidationResult& result, const std::string& text = "OK!") const;
 
-	void SetFailed_(ValidationResult& result, const std::string& text = "ERR") const;
+	void SetFailed_(ValidationResult& result, const std::string& text) const;
 
 	void SetNotChecked_(ValidationResult& result, const std::string& text = "VFR") const;
 

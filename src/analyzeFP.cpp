@@ -590,7 +590,8 @@ void CVFPCPlugin::ApplyTagDisplayFromResult_(const ValidationResult& result,
 		*pRGB = plugin_config_.TAG_AMBER;
 		return;
 	}
-	if (item == "ERR" || 
+	if (item == "ERR" ||
+		item == "INV" ||
 		item == "BAN" || 
 		item == "SYN" || 
 		item == "SID" || 
@@ -657,7 +658,7 @@ void CVFPCPlugin::OutputValidationResultToConsole_(const ValidationResult& resul
 
 	case ValidationStatus::Failed:
 	{
-		if (result.itemString == "ERR" && FieldNeedsAttention_(result, VF_WARNINGS)) {
+		if (result.itemString == "INV" && FieldNeedsAttention_(result, VF_WARNINGS)) {
 			SendToConsole("Validation: {}", SummaryDetail_(result, VF_WARNINGS));
 			break;
 		}
@@ -755,6 +756,7 @@ std::string CVFPCPlugin::TagMnemonicFromResult_(const ValidationResult& result) 
 	}
 	if (result.status == ValidationStatus::Inconclusive) return "WRN";
 	if (result.status == ValidationStatus::Failed && result.itemString == "ERR") return "ERR";
+	if (result.status == ValidationStatus::Failed && result.itemString == "INV") return "INV";
 	// Priority order: most important / most actionable first
 	if (FieldNeedsAttention_(result, VF_SYNTAX)) return "SYN";
 	if (FieldNeedsAttention_(result, VF_BANS)) return "BAN";
@@ -787,6 +789,7 @@ std::string CVFPCPlugin::SummaryHeadingFromMnemonic_(const std::string& mnemonic
 	if (mnemonic == "PDG") return "PDG - Validation Pending";
 	if (mnemonic == "VFR") return "VFR - Not Checked";
 	if (mnemonic == "OK!") return "OK! - Validation Passed";
+	if (mnemonic == "INV") return "INV - Invalid Flight Plan";
 
 	return mnemonic;
 }
@@ -2824,14 +2827,26 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
 		}
 	}
 	else if (all_failed) {
-		// Preserve an independently confirmed check failure; use a generic
-		// failure if different assumptions fail at different checks.
-		SetFailed_(result, common_failure ? "" : "ERR");
-		const std::string message = "Engine type unknown. No possible engine type passes (" +
+		// Preserve an independently confirmed check failure; use INV
+		// if no common specific failure code can be established.
+		SetFailed_(result, common_failure ? "" : "INV");
+
+		const std::string message =
+			"Engine type unknown. No possible engine type passes (" +
 			outcomes + ").";
+
 		SetField_(result, VF_WARNINGS, message, message);
+
 		if (!common_failure || TagMnemonicFromResult_(result) == "WRN") {
-			result.itemString = "ERR";
+			result.itemString = "INV";
+
+			const std::string invalid_message =
+				"Engine type unknown. Flight plan invalid for all possible "
+				"engine types; no common specific failure code could be "
+				"established (" + outcomes + ").";
+
+			SetField_(result, VF_WARNINGS,
+				invalid_message, invalid_message);
 		}
 	}
 	else {
@@ -4409,8 +4424,6 @@ FlightPlanRow CVFPCPlugin::BuildFlightPlanRow_(const EuroScopePlugIn::CFlightPla
 	row.is_ifr = IsIfrFlightPlan_(flightPlan);
 	row.aircraft_type = flightPlan.GetFlightPlanData().GetAircraftFPType();
 	row.engine_type = flightPlan.GetFlightPlanData().GetEngineType();
-	// TEMPORARY TEST ONLY
-	row.engine_type = '?';
 
 	// NEW: EuroScope extracted/assigned departure runway
 	row.departure_rwy = to_upper(flightPlan.GetFlightPlanData().GetDepartureRwy());
