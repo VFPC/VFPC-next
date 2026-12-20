@@ -70,8 +70,9 @@ The **FPL** column within the Departure List displays a short code indicating th
 For example:
 
 - <span class="vfpc-tag vfpc-tag--green">OK!</span> — the flight plan passed validation.
-- <span class="vfpc-tag vfpc-tag--yellow">WRN</span> — advisory information is available.
+- <span class="vfpc-tag vfpc-tag--yellow">WRN</span> — advisory information is available, or validation is inconclusive.
 - <span class="vfpc-tag vfpc-tag--red">RTE</span> — the route requires attention.
+- <span class="vfpc-tag vfpc-tag--red">INV</span> — the flight plan fails validation for every possible engine type; no common specific failure code can be established.
 - <span class="vfpc-tag vfpc-tag--yellow">PDG</span> — validation is pending.
 - <span class="vfpc-tag vfpc-tag--grey">VFR</span> — the flight plan is VFR and is not validated.
 - <span class="vfpc-tag vfpc-tag--grey">OFF</span> — the flight is outside the selected controller scope, checks are disabled, or EuroScope is disconnected.
@@ -131,6 +132,8 @@ validation result.
 !!! note
     Validation details are displayed in the EuroScope message window only
     when **Show Checks (SUMMARY)** or **Show Checks (FULL)** is selected.
+    The separate session-level warning about unknown engine types may be
+    displayed automatically; see [Troubleshooting](troubleshooting.md#all-aircraft-engine-types-are-unknown).
 
 ## Exit Point Diagnostics and Warnings
 
@@ -200,6 +203,21 @@ Select **Show Checks (FULL)** and review **Warnings** to see the warning
 alongside the failure. SUMMARY normally explains the principal failure rather
 than displaying every warning. No additional unsolicited console messages are
 generated for these exit diagnostics; use Show Checks to request the details.
+
+## Unknown Engine Types
+
+If EuroScope cannot provide the engine type, vFPC checks the flight plan
+under four possible engine-type assumptions. It does not alter the filed
+aircraft type or assume the aircraft is a jet. Aircraft-specific rules
+continue to apply.
+
+A **WRN** may now represent either a successful validation with advice or an
+inconclusive result. Use **Show Checks (SUMMARY)** for the explanation and
+**Show Checks (FULL)** to distinguish **Status: Passed** from
+**Status: Inconclusive**. Confirm the actual engine type when validity cannot
+be established. A red **INV** indicates a confirmed validation failure, not
+a plugin error. See the [Validation Reference](validation-results.md#unknown-engine-types)
+for the possible outcomes.
 
 ## Toggle Override
 

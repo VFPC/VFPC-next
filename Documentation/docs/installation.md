@@ -81,6 +81,40 @@ The vFPC plugin is now configured and ready for use.
 !!! tip "FPL Column Position"
     You can move the position that the FPL column appears on the Departure List by using the 'Item Up' and 'Item Down' buttons.
 
+## Optional Engine-Type Diagnostic Setting
+
+vFPC can warn when EuroScope returns an unknown engine type for several
+distinct aircraft designators in a connected session. The setting is optional;
+no change to a valid existing configuration file is required.
+
+The default configuration file is normally located beside the plugin in
+`%APPDATA%\EuroScope\UK\Data\Plugin\VFPC\vfpc_config.json`. The optional
+setting is in the `diagnostics` section:
+
+```json
+{
+  "diagnostics": {
+    "unknown_engine_type_warning_threshold": 5
+  }
+}
+```
+
+This is a fragment to merge into the existing JSON object, not a replacement
+for the configuration file. If the section already exists, add or update the
+setting inside it.
+
+- **5 (default):** warn after at least five distinct usable designators have
+  been observed with unknown engine types, provided no known type has been seen.
+- **Positive integer:** use that threshold.
+- **0:** disable only the session-level warning; individual flight-plan
+  handling of unknown engine types remains active.
+
+A missing section or setting uses the default without a configuration warning
+or a rewrite of a valid existing file. Invalid explicit values or a malformed
+section use the default and produce a non-fatal configuration warning.
+Restart EuroScope after changing the setting. See
+[Troubleshooting and Limitations](troubleshooting.md#all-aircraft-engine-types-are-unknown).
+
 ## Updating vFPC
 
 New versions of vFPC are published on the
