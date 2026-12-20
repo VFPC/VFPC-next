@@ -2,6 +2,78 @@
 
 This document records significant changes in released versions and planned updates to vFPC.
 
+## Unreleased
+
+The next release version and date have not yet been agreed. Changes from
+[Issue #44](https://github.com/VFPC/VFPC-next/issues/44) have been merged.
+[Issue #47](https://github.com/VFPC/VFPC-next/issues/47) changes are tested
+and awaiting independent review and merge.
+
+### Added
+
+- A new red `INV` (Invalid Flight Plan) result when a flight plan fails
+  validation under every possible engine type but no common specific failure
+  code can be established. `ERR` remains reserved for plugin/internal errors.
+  ([Issue #47](https://github.com/VFPC/VFPC-next/issues/47))
+- A session-level diagnostic when EuroScope returns unknown engine types for
+  at least five distinct usable aircraft designators (by default) and no known
+  engine type has been observed before the warning is issued. The message
+  recommends checking `ICAO_Aircraft.txt`; it indicates a possible aircraft
+  data configuration issue, not a confirmed cause. At most one warning is
+  issued per connected session, with the diagnostic reset on disconnect.
+- The optional `diagnostics.unknown_engine_type_warning_threshold` setting in
+  `vfpc_config.json`. The default is 5; setting it to 0 disables only the
+  session-level warning, not unknown-engine flight-plan validation.
+
+### Fixed
+
+- Flight plans with an unknown engine type (`?`) are now evaluated against
+  each supported engine type (P, T, J and E), without guessing the actual
+  engine type or bypassing engine-dependent restrictions.
+  ([Issue #47](https://github.com/VFPC/VFPC-next/issues/47))
+  - If every evaluation passes without advice, the result is `OK!`.
+  - If every evaluation passes but advice applies, the result is `WRN`
+    with status Passed for the consolidated warning.
+  - If some evaluations pass and others fail, the result is `WRN`
+    with status Inconclusive.
+  - If every evaluation fails, a common specific failure code is retained
+    when confirmed; otherwise the result is `INV` with status Failed.
+  - Pending validation remains `PDG`. Identical complete results retain
+    their original result.
+- Identical advisory messages across hypothetical engine types are
+  consolidated in SUMMARY and FULL. Each distinct advisory is reported once,
+  identifying the applicable engine types or stating that it applies to all.
+
+### Changed
+
+- The HTTP User-Agent now uses the installed vFPC version automatically
+  rather than a hard-coded version. The configurable
+  `curl.user_agent_template` supports version substitution.
+  ([Issue #44](https://github.com/VFPC/VFPC-next/issues/44),
+  [PR #48](https://github.com/VFPC/VFPC-next/pull/48))
+- The User Guide and matching PDF explain the new INV result, the distinction
+  between Passed and Inconclusive WRN results, unknown-engine diagnostics
+  and the optional diagnostic configuration setting.
+
+### Compatibility and status
+
+- The normal validation path for known engine types is unchanged.
+- Existing valid configuration files without the new diagnostics section or
+  threshold setting use the default of 5 without issuing a missing-setting
+  warning or rewriting the file. Invalid explicit diagnostic values produce
+  a non-fatal configuration warning and use the default.
+- Existing configuration files missing the User-Agent template use the
+  built-in default with a configuration warning. The wider upgrade strategy
+  for configuration files is tracked separately.
+- The broader configuration migration and versioning work
+  ([Issue #49](https://github.com/VFPC/VFPC-next/issues/49)) is separate and
+  is not included in these changes.
+- The agreed Issue #47 functional and regression testing is complete,
+  including replay of the original reported flight plans. The updated User
+  Guide and PDF have been approved for inclusion in the next release;
+  repository integration and publication remain pending.
+- vFPC remains a 32-bit (x86) EuroScope plugin.
+
 ## 4.1.2 - 23-11-2026
 
 ### Changed
