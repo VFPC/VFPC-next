@@ -5,6 +5,9 @@ theme:
   name: mkdocs
   custom_dir: overrides
 
+exclude_docs: |
+  /adr/
+
 nav:
   - Home: index.md
   - Installation and Setup: installation.md
