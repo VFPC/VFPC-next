@@ -30,7 +30,7 @@ The colour of the FPL column provides the quickest indication of the validation 
 | Colour    | Meaning                                                                                          |
 | --------- | ------------------------------------------------------------------------------------------------ |
 | <span class="vfpc-colour vfpc-colour--green"></span>Green | Flight plan validated successfully. |
-| <span class="vfpc-colour vfpc-colour--yellow"></span>Yellow | Validation is pending or advisory information is available. |
+| <span class="vfpc-colour vfpc-colour--yellow"></span>Yellow | Validation is pending, advisory information is available, or validation is inconclusive. |
 | <span class="vfpc-colour vfpc-colour--amber"></span>Amber | Flight plan contains a level, odd/even or suffix issue that should be reviewed. |
 | <span class="vfpc-colour vfpc-colour--red"></span>Red | Validation failure. Controller action required. |
 | <span class="vfpc-colour vfpc-colour--grey"></span>Grey | Flight plan is not currently being validated (for example VFR traffic or validation disabled). |
@@ -48,7 +48,7 @@ below.
 | Code | Meaning |
 | --- | --- |
 | <span class="vfpc-tag vfpc-tag--green">OK!</span> | All validation checks passed |
-| <span class="vfpc-tag vfpc-tag--yellow">WRN</span> | Advisory information is available |
+| <span class="vfpc-tag vfpc-tag--yellow">WRN</span> | Passed with advice, or validation is inconclusive |
 | <span class="vfpc-tag vfpc-tag--yellow">PDG</span> | Validation is pending |
 | <span class="vfpc-tag vfpc-tag--grey">VFR</span> | VFR flight plan — not validated |
 | <span class="vfpc-tag vfpc-tag--grey">OFF</span> | Outside selected controller scope, checks disabled, or EuroScope disconnected |
@@ -63,7 +63,8 @@ below.
 | <span class="vfpc-tag vfpc-tag--red">RST</span> / <span class="vfpc-tag vfpc-tag--amber">RST</span> | SID or route restriction requires attention |
 | <span class="vfpc-tag vfpc-tag--red">BAN</span> | Applicable route or SID ban triggered |
 | <span class="vfpc-tag vfpc-tag--red">SYN</span> | Flight plan syntax validation failed |
-| <span class="vfpc-tag vfpc-tag--red">ERR</span> | Error encountered during validation |
+| <span class="vfpc-tag vfpc-tag--red">INV</span> | Invalid flight plan for all possible engine types; no common specific failure code established |
+| <span class="vfpc-tag vfpc-tag--red">ERR</span> | Plugin/internal error |
 
 ---
 
@@ -75,9 +76,15 @@ No further vFPC action is required.
 ---
 
 <span class="vfpc-tag vfpc-tag--yellow">WRN</span> indicates that the flight
-plan has passed validation, but advisory information is available.
+plan either has passed validation with advisory information, or validation
+is inconclusive because the engine type is unknown.
 
-Review the Summary result for details of the warning. One warning condition
+Review **Show Checks (SUMMARY)** for the reason and **Show Checks (FULL)**
+for the status. **Passed** means the applicable checks succeeded;
+**Inconclusive** means validity cannot be confirmed. Confirm the actual engine
+type if the result depends on it. See [Unknown Engine Types](#unknown-engine-types).
+
+One warning condition
 is a permitted exit point that appears in EuroScope's extracted waypoint list
 but is absent from the filed route. The exit-point check passes in this case.
 
@@ -230,12 +237,55 @@ Review the Summary result for details of the syntax validation failure.
 
 ---
 
-<span class="vfpc-tag vfpc-tag--red">ERR</span> indicates that vFPC encountered
-an error while attempting to validate the flight plan.
+<span class="vfpc-tag vfpc-tag--red">INV</span> indicates a confirmed invalid
+flight plan: all four possible engine-type evaluations have failed, but no
+common specific failure code can be established.
+
+Review **Show Checks (SUMMARY)** for the per-engine results and **Show Checks
+(FULL)** for the validation details. This is a failed validation, not an
+internal plugin error. If a specific failure is confirmed across all four
+assumptions, the relevant existing code is retained instead of INV.
+
+---
+
+<span class="vfpc-tag vfpc-tag--red">ERR</span> indicates an internal/plugin
+error. It is not a verdict that the filed flight plan is invalid.
 
 Review the Summary result for further information. If the cause is not clear,
 refer to [Troubleshooting and Limitations](troubleshooting.md).
 
+
+## Unknown Engine Types
+
+EuroScope normally supplies the aircraft engine type. If it reports an
+unknown type (`?`), vFPC independently checks the flight plan under the four
+possible assumptions: **P** (piston), **T** (turboprop or turboshaft),
+**J** (jet) and **E** (electric). The filed aircraft designation is unchanged.
+
+| Outcomes of the possible engine-type checks | Consolidated FPL result |
+| --- | --- |
+| All pass without advice | **OK!** — Passed |
+| All pass with advice | **WRN** — Passed |
+| Some pass, some fail | **WRN** — Inconclusive |
+| All fail with a confirmed common failure and specific code | Existing failure code (e.g. **LVL**, **OER** or **RST**) — Failed |
+| All fail with no common specific failure code | **INV** — Failed |
+| An evaluation is pending | **PDG** — Pending |
+
+When the complete results agree, vFPC retains the common result without an
+extra unknown-engine message. Where results differ, the message may include
+the outcome under each assumption. Identical advice is shown once, with the
+applicable engine types identified. A check not reached because of an earlier
+failure is not treated as passed. FULL may report that no common result could
+be confirmed.
+
+For example, `P=OK!, T=OK!, J=RST, E=OK!` gives **WRN / Inconclusive**.
+`P=OER, T=OER, J=RST, E=OER` gives **INV / Failed** where no common
+specific failure can be established.
+
+Confirm the actual engine type and review the applicable restrictions and
+route before deciding what action to take. Hypothetical engine-type results
+do not determine the actual aircraft classification. Route alternatives from
+one assumption are not unconditional recommendations.
 
 !!! warning "Controller Responsibility"
     vFPC is an advisory validation tool designed to assist controllers.

@@ -16,6 +16,7 @@
 //==============================================================
 // 1. Includes / forward declarations
 //==============================================================
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <memory>
@@ -23,6 +24,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <fmt/format.h>
 #include <Windows.h>
@@ -153,7 +155,8 @@ public:
 		Pending,
 		Passed,
 		Failed,
-		NotChecked
+		NotChecked,
+		Inconclusive // Validation outcome depends on an unknown engine type.
 	};
 	struct ValidationResult
 	{
@@ -617,6 +620,23 @@ private:
 	// 15. Validation support helpers
 	//==========================================================
 	ValidationResult ValidateFlightPlan_(const FlightPlanRow& row) const;
+	struct EngineTypeEvaluation
+	{
+		char engine_type = '?';
+		ValidationResult result;
+	};
+	std::array<EngineTypeEvaluation, 4> EvaluateUnknownEngineTypes_(
+		const FlightPlanRow& row,
+		const AirportValidationData& validation_data,
+		const ValidationResult& initial_result) const;
+	ValidationResult ConsolidateEngineTypeEvaluations_(
+		const FlightPlanRow& row,
+		const std::array<EngineTypeEvaluation, 4>& evaluations) const;
+	// Validate a prepared row using an already acquired airport snapshot.
+	ValidationResult ValidateFlightPlanForEngineType_(
+		const FlightPlanRow& row,
+		const AirportValidationData& validation_data,
+		ValidationResult validationResult) const;
 
 	bool NormaliseAndValidateRouteSyntax_(std::vector<std::string>& route,
 		const std::string& origin,
@@ -802,6 +822,18 @@ private:
 
 	void ProcessTrackedFlightPlan_(const FlightPlanRow& row);
 
+	// Session-level aircraft data diagnostic, independent of validation.
+	struct EngineTypeDiagnosticState
+	{
+		bool known_type_seen = false;
+		bool warning_emitted = false;
+		std::unordered_set<std::string> unknown_aircraft_types;
+
+		void Observe(const FlightPlanRow& row, int threshold);
+		std::size_t TakeWarningCount(int threshold);
+	};
+	void MaybeWarnUnknownEngineTypes_();
+
 	void StoreAndLogValidationResult_(const FlightPlanRow& row,
 		ValidationResult result);
 
@@ -821,7 +853,7 @@ private:
 
 	void SetPassed_(ValidationResult& result, const std::string& text = "OK!") const;
 
-	void SetFailed_(ValidationResult& result, const std::string& text = "ERR") const;
+	void SetFailed_(ValidationResult& result, const std::string& text) const;
 
 	void SetNotChecked_(ValidationResult& result, const std::string& text = "VFR") const;
 
@@ -880,6 +912,7 @@ private:
 	std::mutex tracked_flightplans_mtx_;
 	std::unordered_map<std::string, TrackedFlightPlan>
 		tracked_flightplans_;
+	EngineTypeDiagnosticState engine_type_diagnostic_; // tracked_flightplans_mtx_
 
 	ResultsView console_results_view_ = ResultsView::Summary;
 

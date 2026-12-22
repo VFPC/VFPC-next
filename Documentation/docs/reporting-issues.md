@@ -33,6 +33,7 @@ information as applicable:
 - SID.
 - EOBT.
 - Aircraft type.
+- Engine type, if known; include any unknown-engine outcomes from FULL.
 - Requested flight level.
 - Filed route.
 - The result displayed in the **FPL** column.
@@ -41,6 +42,11 @@ information as applicable:
 - What result you expected.
 - The relevant vFPC log file.
 - The startup log entry showing the version and build identification.
+
+If you receive the session-wide unknown-engine-type warning, also provide
+the complete warning text (including the sampled aircraft count), the
+EuroScope profile and aircraft-data configuration in use, and the relevant
+startup and warning entries from the log.
 
 ## Using the vFPC Log File
 
