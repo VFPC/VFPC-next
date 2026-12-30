@@ -30,9 +30,9 @@ The colour of the FPL column provides the quickest indication of the validation 
 | Colour    | Meaning                                                                                          |
 | --------- | ------------------------------------------------------------------------------------------------ |
 | <span class="vfpc-colour vfpc-colour--green"></span>Green | Flight plan validated successfully. |
-| <span class="vfpc-colour vfpc-colour--yellow"></span>Yellow | Validation is pending, advisory information is available, or validation is inconclusive. |
-| <span class="vfpc-colour vfpc-colour--amber"></span>Amber | Flight plan contains a level, odd/even or suffix issue that should be reviewed. |
-| <span class="vfpc-colour vfpc-colour--red"></span>Red | Validation failure. Controller action required. |
+| <span class="vfpc-colour vfpc-colour--yellow"></span>Yellow | Validation is pending or advisory information is available. |
+| <span class="vfpc-colour vfpc-colour--amber"></span>Amber | A level, odd/even or suffix issue, a passed restriction advisory, or an inconclusive result requiring review. |
+| <span class="vfpc-colour vfpc-colour--red"></span>Red | Validation failure or internal plugin error. Controller attention required. |
 | <span class="vfpc-colour vfpc-colour--grey"></span>Grey | Flight plan is not currently being validated (for example VFR traffic or validation disabled). |
 | <span class="vfpc-colour vfpc-colour--cyan"></span>Cyan | Controller override has been applied. |
 
@@ -48,7 +48,8 @@ below.
 | Code | Meaning |
 | --- | --- |
 | <span class="vfpc-tag vfpc-tag--green">OK!</span> | All validation checks passed |
-| <span class="vfpc-tag vfpc-tag--yellow">WRN</span> | Passed with advice, or validation is inconclusive |
+| <span class="vfpc-tag vfpc-tag--yellow">WRN</span> | Validation passed with advice |
+| <span class="vfpc-tag vfpc-tag--amber">INC</span> | Validation inconclusive; actual engine type must be confirmed |
 | <span class="vfpc-tag vfpc-tag--yellow">PDG</span> | Validation is pending |
 | <span class="vfpc-tag vfpc-tag--grey">VFR</span> | VFR flight plan — not validated |
 | <span class="vfpc-tag vfpc-tag--grey">OFF</span> | Outside selected controller scope, checks disabled, or EuroScope disconnected |
@@ -60,7 +61,8 @@ below.
 | <span class="vfpc-tag vfpc-tag--amber">LVL</span> | Flight-level validation failed |
 | <span class="vfpc-tag vfpc-tag--amber">OER</span> | Odd/even flight level validation failed |
 | <span class="vfpc-tag vfpc-tag--amber">SFX</span> | SID suffix validation failed |
-| <span class="vfpc-tag vfpc-tag--red">RST</span> / <span class="vfpc-tag vfpc-tag--amber">RST</span> | SID or route restriction requires attention |
+| <span class="vfpc-tag vfpc-tag--red">RST</span> | SID or route restriction caused validation to fail |
+| <span class="vfpc-tag vfpc-tag--amber">RST</span> | Validation passed with a SID or route restriction advisory |
 | <span class="vfpc-tag vfpc-tag--red">BAN</span> | Applicable route or SID ban triggered |
 | <span class="vfpc-tag vfpc-tag--red">SYN</span> | Flight plan syntax validation failed |
 | <span class="vfpc-tag vfpc-tag--red">INV</span> | Invalid flight plan for all possible engine types; no common specific failure code established |
@@ -76,13 +78,12 @@ No further vFPC action is required.
 ---
 
 <span class="vfpc-tag vfpc-tag--yellow">WRN</span> indicates that the flight
-plan either has passed validation with advisory information, or validation
-is inconclusive because the engine type is unknown.
+plan passed validation with advisory information.
 
 Review **Show Checks (SUMMARY)** for the reason and **Show Checks (FULL)**
-for the status. **Passed** means the applicable checks succeeded;
-**Inconclusive** means validity cannot be confirmed. Confirm the actual engine
-type if the result depends on it. See [Unknown Engine Types](#unknown-engine-types).
+for the status and individual details. If advice relates to an unknown engine
+type, observe the stated applicability rather than assuming it applies to
+every engine type.
 
 One warning condition
 is a permitted exit point that appears in EuroScope's extracted waypoint list
@@ -92,6 +93,20 @@ If another check fails, its failure code takes priority over WRN. The warning
 remains available under **Warnings** in **Show Checks (FULL)**. See
 [Exit Point Diagnostics and Warnings](using-vfpc.md#exit-point-diagnostics-and-warnings)
 for examples.
+
+---
+
+<span class="vfpc-tag vfpc-tag--amber">INC</span> indicates that validation
+is inconclusive: some possible engine types pass and others fail. The
+validation is complete, but validity cannot be confirmed without knowing
+the actual engine type.
+
+Select **Show Checks (SUMMARY)** to review the possible outcomes and any
+conditional advice, or **Show Checks (FULL)** to view the detailed checks
+and **Status: Inconclusive**. Confirm the actual engine type and review the
+applicable restrictions. INC is neither a passed result nor a confirmed
+failure, and is distinct from PDG (waiting for validation information).
+See [Unknown Engine Types](#unknown-engine-types).
 
 ---
 
@@ -214,12 +229,16 @@ Review the Summary result for details of the SID suffix validation failure.
 <span class="vfpc-tag vfpc-tag--amber">RST</span> indicates that a SID or route
 restriction applies to the flight plan.
 
-- <span class="vfpc-tag vfpc-tag--red">Red</span> indicates that the restriction
-  has caused validation to fail.
-- <span class="vfpc-tag vfpc-tag--amber">Amber</span> indicates that the
-  restriction is advisory.
+- <span class="vfpc-tag vfpc-tag--red">Red RST</span> indicates that the restriction
+  has caused validation to fail (**Status: Failed**).
+- <span class="vfpc-tag vfpc-tag--amber">Amber RST</span> indicates that the
+  restriction is advisory (**Status: Passed**).
 
-Review the Summary result for details of the applicable restriction.
+Review **Show Checks (SUMMARY)** for details of the applicable restriction
+and any additional warnings. If engine type is unknown and all four possible
+types pass with the same restriction advisory, amber RST is retained. Advice
+that differs between engine types is reported conditionally instead of being
+presented as a confirmed common restriction.
 
 ---
 
@@ -265,8 +284,9 @@ possible assumptions: **P** (piston), **T** (turboprop or turboshaft),
 | Outcomes of the possible engine-type checks | Consolidated FPL result |
 | --- | --- |
 | All pass without advice | **OK!** — Passed |
-| All pass with advice | **WRN** — Passed |
-| Some pass, some fail | **WRN** — Inconclusive |
+| All pass with the same confirmed restriction advisory | **RST** (amber) — Passed |
+| All pass with other shared or conditional advice | **WRN** (yellow) — Passed |
+| Some pass, some fail | **INC** (amber) — Inconclusive |
 | All fail with a confirmed common failure and specific code | Existing failure code (e.g. **LVL**, **OER** or **RST**) — Failed |
 | All fail with no common specific failure code | **INV** — Failed |
 | An evaluation is pending | **PDG** — Pending |
@@ -274,13 +294,24 @@ possible assumptions: **P** (piston), **T** (turboprop or turboshaft),
 When the complete results agree, vFPC retains the common result without an
 extra unknown-engine message. Where results differ, the message may include
 the outcome under each assumption. Identical advice is shown once, with the
-applicable engine types identified. A check not reached because of an earlier
-failure is not treated as passed. FULL may report that no common result could
-be confirmed.
+applicable engine types identified. A common restriction advisory is retained
+under Restrictions; any other conditional advice is shown under Warnings. A
+check not reached because of an earlier failure is not treated as passed.
+FULL may report that no common result could be confirmed.
 
-For example, `P=OK!, T=OK!, J=RST, E=OK!` gives **WRN / Inconclusive**.
-`P=OER, T=OER, J=RST, E=OER` gives **INV / Failed** where no common
-specific failure can be established.
+Examples:
+
+- `P=OK!, T=OK!, J=RST, E=OK!` gives **INC / Inconclusive** if the jet
+  restriction result is a failure.
+- `P=OER, T=OER, J=RST, E=OER` gives **INV / Failed** where no common
+  specific failure can be established.
+- If all four engine types pass with the same restriction advisory, the
+  result is **RST (amber) / Passed**. SUMMARY explains the restriction
+  and lists any additional conditional warning separately.
+
+![Simulator example showing INC, WRN, INV and OK! in the departure list](images/Issue47-Unknown-Engine-Results.webp){.vfpc-screenshot .vfpc-screenshot--wide}
+
+*Figure 7: Simulator example with unknown engine types. Amber INC distinguishes inconclusive results from yellow WRN (passed with advice) and red INV (confirmed invalid).*{.vfpc-caption}
 
 Confirm the actual engine type and review the applicable restrictions and
 route before deciding what action to take. Hypothetical engine-type results

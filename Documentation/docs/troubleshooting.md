@@ -55,6 +55,22 @@ If a result does not appear to agree with the filed flight plan:
 
 If the result still appears incorrect, see [Reporting an Issue](reporting-issues.md).
 
+## An INC Result Is Displayed
+
+An amber **INC** means the validation is complete, but the flight plan passes
+under some engine-type assumptions and fails under others.
+
+1. Select **Show Checks (SUMMARY)** to see the possible outcomes.
+2. Confirm the actual engine type and review the applicable route and
+   restriction information; **Show Checks (FULL)** provides more detail.
+3. If many aircraft have unknown types, check the configuration guidance
+   below and report the issue if it persists.
+
+INC is distinct from yellow WRN (passed with advice), amber RST (passed with
+a restriction advisory) and red INV (all possible engine types fail, without
+a common specific failure code). It is not a plugin error and does not mean
+validation is still loading.
+
 ## An Exit Warning Is Not Shown in the FPL Code
 
 An existing validation failure takes priority over **WRN**. Select

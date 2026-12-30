@@ -6,8 +6,10 @@ This document records significant changes in released versions and planned updat
 
 The next release version and date have not yet been agreed. Changes from
 [Issue #44](https://github.com/VFPC/VFPC-next/issues/44) have been merged.
-[Issue #47](https://github.com/VFPC/VFPC-next/issues/47) changes are tested
-and awaiting independent review and merge.
+[Issue #47](https://github.com/VFPC/VFPC-next/issues/47) changes in
+[PR #50](https://github.com/VFPC/VFPC-next/pull/50) have completed the agreed
+original and supplementary testing. The supplementary code changes await
+independent review and merge.
 
 ### Added
 
@@ -15,6 +17,10 @@ and awaiting independent review and merge.
   validation under every possible engine type but no common specific failure
   code can be established. `ERR` remains reserved for plugin/internal errors.
   ([Issue #47](https://github.com/VFPC/VFPC-next/issues/47))
+- A new amber `INC` (Validation Inconclusive) result when an unknown
+  engine type prevents confirmation of flight plan validity. This is
+  distinct from yellow `WRN` (passed with advice), red `INV` (confirmed
+  invalid without a common specific failure code) and `PDG` (pending).
 - A session-level diagnostic when EuroScope returns unknown engine types for
   at least five distinct usable aircraft designators (by default) and no known
   engine type has been observed before the warning is issued. The message
@@ -32,9 +38,11 @@ and awaiting independent review and merge.
   engine type or bypassing engine-dependent restrictions.
   ([Issue #47](https://github.com/VFPC/VFPC-next/issues/47))
   - If every evaluation passes without advice, the result is `OK!`.
-  - If every evaluation passes but advice applies, the result is `WRN`
-    with status Passed for the consolidated warning.
-  - If some evaluations pass and others fail, the result is `WRN`
+  - If every evaluation passes with an identical common restriction
+    advisory, the result retains amber `RST` with status Passed.
+  - If every evaluation passes with other shared or conditional advice,
+    the result is yellow `WRN` with status Passed.
+  - If some evaluations pass and others fail, the result is amber `INC`
     with status Inconclusive.
   - If every evaluation fails, a common specific failure code is retained
     when confirmed; otherwise the result is `INV` with status Failed.
@@ -43,6 +51,10 @@ and awaiting independent review and merge.
 - Identical advisory messages across hypothetical engine types are
   consolidated in SUMMARY and FULL. Each distinct advisory is reported once,
   identifying the applicable engine types or stating that it applies to all.
+  Common restriction advice is retained separately rather than repeated in
+  the general warnings.
+- SUMMARY now explains a passed amber `RST` result, including any additional
+  general or conditional warnings, for both known and unknown engine types.
 
 ### Changed
 
@@ -51,13 +63,20 @@ and awaiting independent review and merge.
   `curl.user_agent_template` supports version substitution.
   ([Issue #44](https://github.com/VFPC/VFPC-next/issues/44),
   [PR #48](https://github.com/VFPC/VFPC-next/pull/48))
-- The User Guide and matching PDF explain the new INV result, the distinction
-  between Passed and Inconclusive WRN results, unknown-engine diagnostics
-  and the optional diagnostic configuration setting.
+- The proposed User Guide and matching review PDF explain the new INC and
+  INV results, yellow WRN advisory passes, amber RST advisory passes versus
+  red RST failures, unknown-engine diagnostics and the optional diagnostic
+  configuration setting.
+- The unused Material for MkDocs dependency and obsolete root configuration
+  have been removed in the separate merged
+  [PR #51](https://github.com/VFPC/VFPC-next/pull/51). The active User Guide
+  retains the standard MkDocs theme; the associated Dependabot alert was
+  marked fixed.
 
 ### Compatibility and status
 
-- The normal validation path for known engine types is unchanged.
+- The normal validation checks for known engine types are unchanged.
+  SUMMARY reporting of a passed restriction advisory is improved.
 - Existing valid configuration files without the new diagnostics section or
   threshold setting use the default of 5 without issuing a missing-setting
   warning or rewriting the file. Invalid explicit diagnostic values produce
@@ -67,11 +86,14 @@ and awaiting independent review and merge.
   for configuration files is tracked separately.
 - The broader configuration migration and versioning work
   ([Issue #49](https://github.com/VFPC/VFPC-next/issues/49)) is separate and
-  is not included in these changes.
-- The agreed Issue #47 functional and regression testing is complete,
-  including replay of the original reported flight plans. The updated User
-  Guide and PDF have been approved for inclusion in the next release;
-  repository integration and publication remain pending.
+  is not included in these changes. It remains a release-readiness dependency
+  for the next release carrying the already-merged User-Agent change (#48).
+- The agreed Issue #47 original and supplementary functional and regression
+  testing is complete, including replay of the original reported flight
+  plans and targeted advisory tests. The supplementary implementation was
+  committed as `c07c81d1`; temporary test instrumentation was removed.
+  Supplementary review, documentation approval and integration, release
+  notes, version selection and publication remain pending.
 - vFPC remains a 32-bit (x86) EuroScope plugin.
 
 ## 4.1.2 - 23-11-2026

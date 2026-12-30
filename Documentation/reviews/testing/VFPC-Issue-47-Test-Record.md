@@ -3,9 +3,13 @@
 **Issue:** [#47 – Investigate unknown engine types returned by EuroScope and their impact on flight plan validation](https://github.com/VFPC/VFPC-next/issues/47)  
 **Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`  
 **Baseline:** `acdafdc3` – Use installed vFPC version in HTTP User-Agent (#48)  
-**Test dates:** 18–19 December 2026 (UTC)\
-**Overall status:** Agreed functional testing complete; all five review observations addressed, final regression passed and clean committed build verified. Ready for colleague review, not a public release approval.\
-**INV test baseline:** `94a026ab` – Add unknown engine type session diagnostics and test record (local commit; INV changes tested in the working tree).
+**Test dates:** 18–19, 24 and 30 December 2026 (UTC)\
+**Overall status:** Agreed original and supplementary functional testing complete; reviewed production source committed as `c07c81d1`. Supplementary PR review and documentation updates pending; not merged or approved for public release.\
+**INV test baseline:** `94a026ab` – Add unknown engine type session diagnostics and test record (local commit; INV changes tested in the working tree).\
+**Pull request:** [#50](https://github.com/VFPC/VFPC-next/pull/50)\
+**Supplementary implementation commit:** `c07c81d1` — Distinguish inconclusive validation and preserve common restriction advisories.
+
+Historical test results in Sections 4–11.3 reflect the implementation tested at the time. In particular, WRN/Inconclusive was the original mapping; it was superseded by INC/Inconclusive in the supplementary implementation. See Section 11.4 for the current evidence.
 
 ## 1. Purpose and scope
 
@@ -35,10 +39,11 @@ The SDK header in both `lib/EuroScopePlugIn.h` and `src/EuroScopePlugIn.h` (line
 |---|---|---|
 | 1 | Behaviour-preserving refactoring of flight plan validation | Complete – build and regression tests passed |
 | 2 | Four hypothetical engine-type evaluations | Complete – diagnostic tests passed |
-| 3 | Consolidate results, retain advisories and eliminate the fifth pass using `?` | In progress – isolated checks passed; Principal consolidated outcomes, recovery and all six known-type regression scenarios passed; additional diagnostics/transition checks pending |
+| 3 | Consolidate results, retain advisories and eliminate the fifth pass using `?` | Passed for agreed scope – isolated checks, principal outcomes, recovery and all six known-type regression scenarios passed; remaining transition/diagnostic coverage documented as follow-up |
 | 4 | Warn of a potential systemic EuroScope configuration issue | 4a configuration tests and old-file hash check passed; 4b isolated and single-airport host tests passed (see Section 7); multi-airport host coverage outstanding |
 | 5 | Distinguish confirmed generic validation failure (INV) from plugin error (ERR) | Targeted Sweatbox acceptance, presentation and known-type regression passed; remaining edge cases recorded in Section 8 |
-| 6 | Complete remaining review observations, final regression and documentation | Passed – original-report replay (Section 9), advisory grouping and final known-engine regression (Section 10); clean committed build and handover disposition verified (Section 11) |
+| 6 | Complete remaining original review observations, final regression and documentation | Passed – original-report replay (Section 9), advisory grouping and final known-engine regression (Section 10); original committed startup and handover disposition verified (Sections 11.1–11.3) |
+| 7 | Supplementary PR #50 design changes: INC and common restriction advisory preservation | Passed – five targeted and final regression phases (Section 11.4); source committed as `c07c81d1`, supplementary review pending |
 
 ## 4. Step 1 – Known-engine-type regression testing
 
@@ -118,7 +123,7 @@ The initial screenshot for U01 also confirmed the green OK! departure-list tag a
 
 ## 6. Step 3 – Consolidation testing
 
-### Initial Step 3 intended result (historical; superseded by INV in Step 5)
+### Initial Step 3 intended result (historical; superseded by INV in Step 5 and INC in Step 7)
 
 | Hypothetical evaluations | Tag | Validation status |
 |---|---|---|
@@ -458,7 +463,7 @@ All logged input fields in Test A and Test B match the selected original observa
 
 ### 9.2 Results matrix
 
-P/T/J/E columns are the observed hypothetical mnemonics in Test B, not four live flight-plan verdicts. Final status is shown separately because WRN may mean either Passed or Inconclusive.
+P/T/J/E columns are the observed hypothetical mnemonics in the 19 December Test B, not four live flight-plan verdicts. At that time WRN could mean Passed or Inconclusive. The original observations below are preserved; the supplementary replay in Section 11.4 confirms that the four inconclusive results now display INC.
 
 | Callsign | Aircraft | SID | Original tag | Test A (J) | P | T | J | E | Test B tag / status |
 |---|---|---|---|---|---|---|---|---|---|
@@ -564,11 +569,11 @@ The comparison was not limited to tags: all final logged fields (including statu
 | Developer Git diff/status, after targeted tests | Only production grouping change remains; no TEMPORARY TEST ONLY marker or whitespace error. |
 | `vfpc-20261219183814.log` | 1 (normal, uncommitted build), 41–101 (all 13 J inputs), 278 (snapshot), 300–560 (final result fields), 561 (13 attempted, zero errors). |
 
-## 11. Final committed build and handover disposition
+## 11. Committed builds, handover and supplementary review evidence
 
-The agreed functional scope is complete. The developer elected on 19 December 2026 to stop further functional testing and treat additional coverage as non-blocking follow-up for colleague review. This is not a declaration that every possible edge case has been tested or that the plugin is approved for release.
+The developer elected on 19 December 2026 to conclude the original agreed functional scope and treat additional coverage as non-blocking follow-up for colleague review. PR #50 was subsequently opened; two design improvements were then agreed and tested (Section 11.4). This is not a declaration that every possible edge case has been tested or that the plugin is approved for release.
 
-### 11.1 Committed source and startup verification
+### 11.1 Original committed source and startup verification (19 December)
 
 | Commit | Description |
 |---|---|
@@ -585,9 +590,9 @@ The subsequent startup log `vfpc-20261219185515.log` line 1 records:
 [2026-12-19 18:55:15Z] [info] VFPC startup: version=4.1.2 dll_version=4.1.2.0 configuration=Release git=754eafb4f3dec220ec7e3725bc24e95ea730ee1c dirty=false
 ```
 
-The log confirms threshold 5, successful version API response and orderly shutdown; no error or critical entries. This is **clean committed build/startup verification**, not a new flight-plan regression run. The functional regression evidence remains the normal test at 18:38:14 (Section 10), with the same reviewed production code before its commit. Subsequent documentation-only commits do not change that tested source.
+The log confirms threshold 5, successful version API response and orderly shutdown; no error or critical entries. This is **clean committed build/startup verification**, not a new flight-plan regression run. The functional regression evidence remains the normal test at 18:38:14 (Section 10), with the same reviewed production code before its commit. Subsequent documentation-only commits did not change that tested source. Step 7 later modified `src/analyzeFP.cpp`; its separate regression and commit identification are recorded in Section 11.4.
 
-### 11.2 Colleague review observations — disposition
+### 11.2 Original five colleague review observations — disposition
 
 | Observation | Disposition and evidence |
 |---|---|
@@ -606,9 +611,111 @@ The log confirms threshold 5, successful version API response and orderly shutdo
 | Route alternatives with differing hypothetical outcomes | TLA FULL/SUMMARY tested; no unconditional hypothetical alternatives observed. Dedicated route-error alternative case remains. |
 | Remaining INV edge cases | Common failure and mixed specific failures, red INV and recovery through OER to WRN/Passed verified. Four distinct failure codes as a separate isolated input, direct same-flight INV-to-unconditional-OK recovery and deliberate internal error injection remain untested. Existing ERR error paths unchanged by review. |
 | Log Analyser compatibility and performance | Normal INFO result and DEBUG hypotheses inspected in plugin logs; dedicated analyser compatibility and performance benchmark not run. |
-| User-facing release documentation | Update validation results (INV/WRN), diagnostics/troubleshooting guidance, changelog and release notes as appropriate before public release. |
+| User-facing release documentation | Original guide/PDF and changelog approved and committed; amend them for INC and common advisory RST, settle draft/PDF release preparation, and complete release notes and website updates before public release. |
 
-No additional test execution was claimed or new GitHub follow-up issues created. These items may be scheduled separately; they do not block sending the implementation and evidence to the colleague. Public release and merge remain subject to the repository's review and release process.
+The deferred items in the table have not been executed as additional tests and no new follow-up issues are claimed created. They may be scheduled separately; they do not block supplementary colleague review. Public release and merge remain subject to the repository's review and release process.
+
+### 11.4 Step 7 — Supplementary PR #50 changes (24 and 30 December 2026)
+
+#### Review rationale and production scope
+
+The colleague identified that the same yellow WRN tag represented both a successful validation with advice and an inconclusive result. BAW7892 and SHT3R demonstrate the risk: genuine jet restriction failures remained inconclusive (appropriately not confirmed failures) when the engine type was unknown, but the original display did not distinguish that uncertainty from a successful advisory result. A separate amber INC tag was agreed.
+
+The reviewer also identified the downgrade of a shared restriction advisory to WRN/Passed with the Restrictions field marked Not Checked where complete results differ. A common non-failing restriction advisory is now preserved only when every evaluation passes and the complete restriction field is identical. Additional warnings retain their engine applicability, and SUMMARY explains a Passed RST result on both known- and unknown-engine paths. Differing or subset-only restriction advice remains conditional.
+
+The reviewed production change is confined to `src/analyzeFP.cpp`. No enum values, validation rules, configuration, SDK or server schema were changed. The original five observations and non-blocking deferred coverage remain as recorded above.
+
+#### Test environment and build identification
+
+All supplementary runs reused the 13-flight EGCC original-report replay scenario in the EuroScope simulator (Section 9), with 12 eligible plans and one pending without an assigned runway. Release | Win32, plugin v4.1.2, DLL version 4.1.2.0. All five startup logs identify `a00e5dcb54669146d98e4bfa5b5abda8a51b3e2c`, `dirty=true`; the source changes were tested before the supplementary source commit. The forced unknown value and synthetic advisories were temporary simulator instrumentation. They were not included in the final production-source regression or source commit.
+
+| Phase | Run (UTC) | Test conditions | Result |
+|---|---|---|---|
+| 5A | 24 Dec 15:57:17 | Normal engine lookup, no synthetic advice | Pass |
+| 5B-01 | 30 Dec 14:54:41 | Temporary row engine override to `?`, no synthetic advice | Pass |
+| 5C | 30 Dec 15:08:19 | Forced unknown and four controlled advisory fixtures | Pass (logic and console output) |
+| 5D | 30 Dec 15:15:41 | Actual engine lookup, temporary advisory fixtures retained | Pass |
+| 6 | 30 Dec 15:24:05 | Both classes of temporary instrumentation removed; production source rebuilt | Pass |
+
+#### Phase 5A — Known-engine regression
+
+All 13 first-seen rows recorded actual engine type J. The 13 input records and all 39 INFO validation records (including initial OFF and loading PDG) match the 19 December final normal-DLL replay `vfpc-20261219183814.log` after excluding timestamps. No hypothetical engine evaluation, systemic warning or error/critical message. This verifies that the supplementary code does not alter the normal known-engine validation outcomes.
+
+#### Phase 5B — Forced-unknown regression and INC display
+
+Compared with `vfpc-20261219174352.log` (19 December Test B), all 13 logged input records and all 48 hypothetical DEBUG engine results are identical after excluding timestamps. All 39 INFO validation records match after the intended change of the four WRN/Inconclusive mnemonics to INC; no other logged result fields differ. One eight-distinct-designator warning (default threshold 5) appeared before EGCC scope activation; no error/critical messages.
+
+| Callsign | P | T | J | E | Original consolidated tag | Current tag / status |
+|---|---|---|---|---|---|---|
+| EZY567 | RST | RST | OK! | RST | WRN | INC / Inconclusive |
+| BAW7892 | OK! | OK! | RST | OK! | WRN | INC / Inconclusive |
+| EZY9005 | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| EZY218 | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| BAW6AW | RST | RST | WRN | RST | WRN | INC / Inconclusive |
+| EZY54PL | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| DLH121 | WRN | WRN | WRN | WRN | WRN | WRN / Passed |
+| RYR613 | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| EZY4AD | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| VIR94JW | RST | RST | LVL | RST | INV | INV / Failed |
+| EZY932 | OK! | OK! | OK! | OK! | OK! | OK! / Passed |
+| SHT3R | OK! | OK! | RST | OK! | WRN | INC / Inconclusive |
+| EIN2KY | — | — | — | — | PDG | PDG / Pending |
+
+The departure-list screenshot visibly distinguishes amber INC (four), yellow WRN (one), red INV (one), green OK! (six) and pending PDG (one). The developer's SUMMARY output confirmed the heading “INC - Validation Inconclusive” and prefix “Validation:” for BAW7892 and BAW6AW. BAW6AW retains the J-specific XIDIL advice; EZY9005 retains OK! / All checks passed. No FULL INC transcript was supplied in this run; Inconclusive status is verified in INFO logs and the previously tested FULL reporting path remains in use.
+
+#### Phase 5C — Common restriction advisory consolidation
+
+The forced-unknown override remained in place. Four synthetic restriction/advisory fixtures were injected after normal validation of successful results. They deliberately exercise consolidation rather than airport restriction data. Server data and actual validator checks were not changed.
+
+| Case | Fixture | Expected and observed result | Evidence |
+|---|---|---|---|
+| EZY9005 | Same restriction advisory on all four; J route full-detail differs to bypass identical-result shortcut | RST/Passed; Restrictions: Applies to all engine types; No Warnings | SUMMARY/FULL; P/T/J/E all RST/Passed |
+| EZY218 | Same restriction advisory on all four; extra J-only general warning | RST/Passed; common restriction once and separate J-only warning | SUMMARY/FULL; P/T/J/E all RST/Passed |
+| RYR613 | Different restriction advice for each engine type | WRN/Passed; no common restriction confirmed; four distinct correctly labelled details | SUMMARY/FULL; P/T/J/E all RST/Passed |
+| EZY54PL | J-only restriction advisory | WRN/Passed; no common restriction confirmed; J-only detail | SUMMARY/FULL; P/T/E OK!, J RST (all Passed) |
+
+Each of the four cases passed. Complete conditional advice is verified from supplied console text: the INFO log intentionally retains a concise summary field, not all full advisory strings. Comparison with Phase 5B shows all 13 input records unchanged; exactly four final INFO result records differ (the injected cases), and all records and hypothetical results for the nine non-targeted flight plans are unchanged. All 48 hypothetical evaluations were performed; the 13 changed hypothetical mnemonics are the intended advisory injections. A single eight-designator diagnostic; no error/critical messages. No departure-list screenshot was supplied for this run, so the unknown-engine RST/WRN tag colours were not independently observed in Phase 5C; presentation uses the existing tag colour logic exercised in Phases 5B and 5D.
+
+#### Phase 5D — Known-engine advisory reporting
+
+Removed only the forced-unknown override; retained the temporary fixtures. All 13 first-seen inputs recorded actual engine type J and match Phase 5A. The four targeted flights display amber RST/Passed; the non-targeted flights' INFO results match Phase 5A. The screenshot also shows real BAW7892 and SHT3R red RST/Failed and the ordinary WRN and LVL results.
+
+- EZY9005 SUMMARY: “RST - Restrictions”; common restriction detail, no unnecessary warning.
+- EZY218 SUMMARY: “RST - Restrictions”; common restriction detail, then separate J-only warning.
+- Zero hypothetical evaluations, no systemic diagnostic and no warning/error/critical diagnostic log entries.
+
+This confirms the known-engine SUMMARY reporting improvement without altering its validation checks. Synthetic fixture text is not production advisory data.
+
+#### Phase 6 — Final production-source verification and normal replay
+
+Both forms of temporary instrumentation were removed. At the repository root, `git grep -n -F "TEMPORARY TEST ONLY" -- src` and `git diff --check` returned no output. The inspected production diff was confined to `src/analyzeFP.cpp`, blob `256de137..b7e5d88d`, 76 insertions and 7 deletions. The full diff retained only the intended Step 7 changes with explanatory comments. Release | Win32 was rebuilt and the normal EGCC replay performed.
+
+All 13 first-seen inputs (J) and all 39 INFO validation result records match both prior actual-J references, `vfpc-20261219183814.log` and `vfpc-20261224155717.log`, after excluding timestamps. There are zero hypothetical engine results, systemic warnings, temporary markers, diagnostic warning/error/critical entries; shutdown is orderly.
+
+| Final result | Status | Callsigns | Count |
+|---|---|---|---:|
+| OK! | Passed | EZY567, EZY9005, EZY218, EZY54PL, RYR613, EZY4AD, EZY932 | 7 |
+| WRN | Passed | BAW6AW, DLH121 | 2 |
+| RST | Failed | BAW7892, SHT3R | 2 |
+| LVL | Failed | VIR94JW | 1 |
+| PDG | Pending | EIN2KY | 1 |
+
+The developer provided the final screenshot matching these outcomes, then committed the reviewed production source with the stated commit message. Git log confirms `c07c81d1`. The final simulator log still has `dirty=true` at baseline `a00e5dcb`, as the build preceded the commit; no functional replay or clean-stamped startup at `c07c81d1` is asserted. The version identifier and final clean-source acceptance are recorded separately from the earlier clean-committed startup evidence in Section 11.1.
+
+#### Evidence inventory
+
+| Source | Detail (one-based log line numbers where applicable) |
+|---|---|
+| `vfpc-20261224155717.log` | Phase 5A: line 1 build identity; 41–101 first-seen inputs; 45–560 all 39 validation records; 561 revalidation; no hypothetical results. |
+| `vfpc-20261230145441.log` | Phase 5B: line 1 build; 41–101 inputs; 106 systemic warning; 352–1227 hypothetical evaluations; 356–1233 final records; 1234 revalidation. |
+| `image(20261230-145706).webp` and 14:54 console extracts | Phase 5B: visible INC/WRN/INV colour separation, SUMMARY explanation and conditional J-only advice. |
+| `vfpc-20261230150819.log` and 15:08 console extracts | Phase 5C: line 1 build; 106 warning; 523–527 EZY218; 599–603 RYR613; 842–846 EZY54PL; 1066–1070 EZY9005; complete SUMMARY/FULL transcripts in console evidence. |
+| `vfpc-20261230151541.log`, `image(20261230-151620).webp` and 15:15 console extracts | Phase 5D: inputs 41–101; results 45–560; screenshot distinguishes amber advisory RST and red failed RST; SUMMARY restrictions and separate warning. |
+| Developer production diff/status output | Phase 6: only intended source changes, no temporary marker or whitespace error. |
+| `vfpc-20261230152405.log` and `image(20261230-152506).webp` | Phase 6: line 1 build; inputs 41–101; results 45–560; line 561 revalidation; final 13-aircraft departure list. |
+| Developer Git log | `c07c81d1` — Distinguish inconclusive validation and preserve common restriction advisories. |
+
+**Supplementary acceptance conclusion (30 December 2026):** all five planned supplementary phases passed; no additional synthetic or simulator tests are planned for this PR. The existing deferred coverage in Section 11.3 remains explicitly untested and non-blocking for supplementary review. The controller-visible INC and common restriction advisory changes require the colleague's requested quick supplementary code review before merging PR #50. The original aircraft-data configuration cause is still unconfirmed.
 
 ## 12. Handover checklist
 
@@ -635,9 +742,20 @@ No additional test execution was claimed or new GitHub follow-up issues created.
 - [x] Remaining INV edge cases explicitly documented as follow-up (Section 11.3), not marked tested.
 - [x] Final regression with unmodified EuroScope engine types: all 13 input rows and complete logged result fields match Test A; zero hypothetical evaluations, systemic warnings or errors.
 - [x] Additional logging/Log Analyser compatibility and performance work explicitly documented as follow-up.
-- [ ] Before public release: update user-facing validation-result and troubleshooting documentation, changelog and release notes as applicable.
+- [x] Original User Guide/PDF and changelog updates approved, committed and pushed (`a00e5dcb`, `bb62423d`).
+- [ ] Update guide/PDF and changelog to reflect supplementary INC and common restriction advisory behaviour; resolve review-draft/PDF placement and final release preparation.
+- [ ] Prepare release notes and coordinate website guide updates (separate website repository and deployment at release time).
 - [x] Record final build/commit identifier and test evidence (Sections 10–11).
-- [ ] Commit final documentation, push the branch and provide colleague review/PR link referencing issue #47.
+- [x] Original final technical documentation committed (`eea4dd66`), branch pushed and [PR #50](https://github.com/VFPC/VFPC-next/pull/50) opened.
+- [x] Original colleague review received; two supplementary design improvements agreed.
+- [x] Phase 5A/5B known and unknown regression passed; INC tag and console presentation verified.
+- [x] Phase 5C common/subset/differing restriction advisory tests passed in both console views.
+- [x] Phase 5D known-engine amber RST SUMMARY reporting passed.
+- [x] Phase 6 temporary instrumentation removed, final reviewed production source rebuilt and normal EGCC replay matched both references.
+- [x] Supplementary production source committed as `c07c81d1`.
+- [ ] Approve and commit the revised technical records; complete supplementary guide/PDF/changelog updates.
+- [ ] Update the Release Readiness Tracker, push the branch and request the colleague's supplementary code review.
+- [ ] PR #50 merge after review and repository checks; wider release readiness remains separate, including Issue #49 for the release carrying #48.
 
 **Conclusion as at 18 December 2026:** The independent engine-type evaluations and four principal consolidated outcomes (unconditional pass, advisory pass, inconclusive, and specific confirmed failure) are verified in Sweatbox. The generic all-failed ERR outcome had been verified only in the isolated Step 3 harness at this date. The false RST has been eliminated in both TLA tests while retaining the conditional jet advisory and identifying inconclusive validation. The GOSAM tests preserve valid results and confirmed route and direction failures. Recovery from both independent errors is verified. All six known-engine-type regression scenarios are verified with type J, including recovery from three failures, without invoking the hypothetical path. All eight configuration tests and isolated detector checks are reported passed. Additional diagnostics/transition and Log Analyser checks, host warning tests and final regression testing are outstanding. The cause of the original user's unknown engine types remains unconfirmed.
 
@@ -645,6 +763,8 @@ No additional test execution was claimed or new GitHub follow-up issues created.
 
 **Further update, 19 December 2026:** The original EGCC report has been replayed using 13 original flight plans. All 12 eligible hypothetical J evaluations matched the normal DLL reference; the consolidated results retained confirmed passes and uncertainty appropriately and produced INV for VIR94JW. One systemic warning reported all eight distinct unknown aircraft designators. The original root cause remains unconfirmed; advisory grouping and final acceptance are still outstanding.
 
-**Final Step 6 update, 19 December 2026:** All five colleague review observations are addressed and the core host acceptance and final known-engine regression passed. The final Step 6 code is still uncommitted at the time of this evidence. The outstanding review/acceptance decisions and clean committed release build must be recorded before handover/release.
+**Final Step 6 update, 19 December 2026:** All five colleague review observations are addressed and the core host acceptance and final known-engine regression passed. The Step 6 test log was captured before its production commit; the grouping code was subsequently committed as `ed7e2f27`, and the original clean committed review startup was verified (Section 11.1).
 
-**Handover conclusion, 19 December 2026:** The agreed functional testing is complete. Clean committed Release startup at 18:55:15 shows `754eafb4f3dec220ec7e3725bc24e95ea730ee1c` and `dirty=false`. All five observations are addressed with recorded evidence. Additional coverage and public-release work are explicitly documented in Section 11.3 and are not asserted complete. The branch is ready for colleague review after final documentation is committed and pushed.
+**Handover conclusion, 19 December 2026:** The agreed functional testing is complete. Clean committed Release startup at 18:55:15 shows `754eafb4f3dec220ec7e3725bc24e95ea730ee1c` and `dirty=false`. All five observations are addressed with recorded evidence. Additional coverage and public-release work are explicitly documented in Section 11.3 and are not asserted complete. The original final documentation was subsequently committed as `eea4dd66` and pushed, with PR #50 opened and the colleague review received. That review prompted Step 7 (Section 11.4).
+
+**Current handover conclusion, 30 December 2026:** All agreed supplementary functional/regression tests passed and the production source is committed as `c07c81d1`. Technical documentation, guide/PDF, changelog and release tracker updates must be approved and integrated before pushing and requesting the supplementary review. This is not approval to merge or publish the release.

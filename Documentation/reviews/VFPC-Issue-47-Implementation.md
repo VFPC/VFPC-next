@@ -1,14 +1,16 @@
 # vFPC — Issue #47: Unknown engine type handling
 
-**Document status:** Implementation record — agreed functional testing complete; clean committed build verified; ready for colleague review\
-**Date:** 19 December 2026  
+**Document status:** Implementation record — agreed original and supplementary functional testing complete; supplementary source committed; documentation update and supplementary PR review pending\
+**Date:** 19 December 2026; revised 30 December 2026\
 **Repository:** VFPC/VFPC-next  
 **Issue:** [#47 — Investigate unknown engine types returned by EuroScope and their impact on flight plan validation](https://github.com/VFPC/VFPC-next/issues/47)  
 **Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`  
 **Starting commit:** `acdafdc3`  
+**Supplementary implementation:** `c07c81d1` — Distinguish inconclusive validation and preserve common restriction advisories\
+**Pull request:** [#50 — Handle unknown EuroScope engine types during flight-plan validation](https://github.com/VFPC/VFPC-next/pull/50)\
 **Companion document:** [Issue #47 test record](testing/VFPC-Issue-47-Test-Record.md)
 
-This document describes the implementation through Step 6 (advisory grouping). It records the rationale, design, code changes, controller-facing behaviour and limitations. The test record remains the source of detailed acceptance evidence; this document is not a declaration that issue #47 is closed.
+This document describes the implementation through Step 7 (supplementary changes following PR #50 review). Current behaviour is described in Sections 2–9; dated evidence of the earlier implementation is retained in Section 10 and the companion test record. It records the rationale, design, code changes, controller-facing behaviour and limitations. The test record remains the source of detailed acceptance evidence; this document is not a declaration that issue #47 is closed.
 
 ## 1. Background and objectives
 
@@ -45,6 +47,8 @@ Neither change requires modifying EuroScope, its aircraft data files or the serv
 | Evaluate all four documented possibilities and consolidate | Selected. Reuses the existing validator, preserves genuine errors and exposes uncertainty only when it affects the result. |
 | Warn for every unknown aircraft at session level | Rejected. Individual unknown designators are not sufficient evidence of a general configuration issue. |
 | Sample distinct designators and warn once per connected session | Selected. Multiple unknown aircraft types and no known type provide a stronger indication of a possible systemic problem. |
+| Use WRN for both Passed with advice and Inconclusive | Superseded after PR #50 review. A distinct amber INC tag makes uncertainty visible in the departure list without asserting that the flight plan is invalid. |
+| Report an identical restriction advisory from all four successful evaluations as a general WRN | Superseded after PR #50 review. Preserve the confirmed advisory as amber RST, and retain any additional advice separately. Differing or engine-dependent restrictions remain conditional. |
 
 The four evaluations are hypothetical. They do not classify the actual aircraft or change its filed aircraft designator.
 
@@ -94,14 +98,15 @@ The final result is based on whether validation succeeds or fails across the fou
 
 | Hypothetical outcomes | Final tag | Internal status | Interpretation |
 |---|---|---|---|
-| All pass without warnings | OK! | Passed | Valid regardless of engine type. |
-| All pass, but an engine-dependent advisory applies | WRN | Passed | Valid under the evaluated assumptions; controller should consider the conditional advice. |
-| Some pass and some fail | WRN | Inconclusive | Actual engine type must be established to determine validity. |
+| All pass without advice | OK! | Passed | Valid regardless of engine type. |
+| All pass with a confirmed common restriction advisory | RST (amber) | Passed | The same restriction advisory is established across all four types; consider any additional warnings separately. |
+| All pass, with other shared or conditional advice | WRN (yellow) | Passed | Valid under the evaluated assumptions; consider the advice and its applicability. |
+| Some pass and some fail | INC (amber) | Inconclusive | Actual engine type must be established to determine validity. The evaluation is complete, rather than waiting for data (PDG). |
 | All fail with a confirmed common failure | Existing applicable failure mnemonic, e.g. RTE or OER | Failed | The common error is independent of engine type. |
 | All fail, but no common specific failure code can be established | INV | Failed | No evaluated engine type succeeds; a specific failure cannot safely be asserted. |
 | Any evaluation is pending | PDG | Pending | No conclusive verdict is published. |
 
-If all complete results are identical, the implementation returns the existing result without adding a special unknown-engine warning. This includes identical existing advisory behaviour. The table describes the principal controller-facing outcomes rather than overriding that existing behaviour.
+If all complete results are identical, the implementation returns the common result without adding a special unknown-engine warning. This includes an identical existing RST or WRN advisory. The table describes the principal controller-facing outcomes rather than overriding that shortcut. Where complete results differ, the common restriction rule below preserves RST only when all evaluations pass and the complete restriction field is identical.
 
 ### 4.1 Consolidation flow
 
@@ -112,11 +117,13 @@ flowchart TD
     B -->|No| D{"Any evaluation pending?"}
     D -->|Yes| E["PDG — Pending"]
     D -->|No| F{"All evaluations passed?"}
-    F -->|Yes| G{"Any conditional advisory?"}
+    F -->|Yes| R{"Identical non-failing restriction advisory across all four?"}
+    R -->|Yes| S["RST (amber) — Passed; preserve restriction and any additional advice"]
+    R -->|No| G{"Other advisory to report?"}
     G -->|No| H["OK! — Passed"]
-    G -->|Yes| I["WRN — Passed; label conditional advice"]
+    G -->|Yes| I["WRN (yellow) — Passed; label advisory applicability"]
     F -->|No| J{"All evaluations failed?"}
-    J -->|No| K["WRN — Inconclusive"]
+    J -->|No| K["INC (amber) — Inconclusive"]
     J -->|Yes| L{"Common failing check confirmed?"}
     L -->|No| N["INV — Failed"]
     L -->|Yes| M{"Specific failure tag supported?"}
@@ -132,10 +139,10 @@ The consolidation also evaluates individual validation fields rather than merely
 - Checks confirmed as passing across all engine types can be reported as passed.
 - A common failure is preserved when all evaluations fail and that check is confirmed to fail in every evaluation. If details differ, a generic common-failure explanation is used.
 - Where the results differ or a common outcome cannot be established, the full output explains that no common result has been confirmed. A check not reached due to an earlier failure is not treated as passed or as a demonstrated independent failure.
-- Advisories from successful evaluations identify the engine assumptions under which they apply. Identical displayed details are grouped as described below.
+- Advisories from successful evaluations identify the engine assumptions under which they apply. Identical displayed details are grouped as described below. A confirmed common restriction advisory is retained in the restriction field rather than also being repeated in general warnings.
 - Route alternatives from a single hypothetical result are not presented as unconditional instructions. Identical, confirmed failure details can still be retained.
 
-`ValidationStatus::Inconclusive` distinguishes uncertainty from a successful or failed validation. `TagMnemonicFromResult_()` maps this status to the existing warning-colour WRN tag; `OutputValidationResultToConsole_()` reports the warning and its full status.
+`ValidationStatus::Inconclusive` distinguishes uncertainty from a successful or failed validation. Following PR #50 review, `TagMnemonicFromResult_()` maps this existing status to INC; `ApplyTagDisplayFromResult_()` uses the configured amber colour; `SummaryHeadingFromMnemonic_()` returns “INC - Validation Inconclusive”. `OutputValidationResultToConsole_()` reports the explanation with the prefix “Validation:” in SUMMARY; FULL retains the field results and Inconclusive status. No new enum value or change to existing status numbers is required.
 
 ### 4.2.1 Shared advisory grouping (Step 6)
 
@@ -150,9 +157,25 @@ In `ConsolidateEngineTypeEvaluations_()`, the Step 6 change collects exact non-e
 | P, T and E | If engine type is P, T or E: … |
 | All four | Applies to all engine types: … |
 
-Different details are preserved rather than merged; repeated details within a single engine are deduplicated. Only successful evaluations contribute to this advice, as before. This is exact displayed-detail grouping, not semantic text matching or separation of multiple advisories within a combined detail field. The generic all-pass warning preamble remains unchanged. This change affects presentation only; no validation decision, field-consolidation rule, failure priority, known-engine path, configuration or server data schema changes. It adds no validation passes or network requests.
+Different details are preserved rather than merged; repeated details within a single engine are deduplicated. Only successful evaluations contribute to this advice, as before. This is exact displayed-detail grouping, not semantic text matching or separation of multiple advisories within a combined detail field. The original Step 6 grouping change affected presentation only; it did not change validation decisions, field consolidation, failure priority, the known-engine path, configuration or server data schema. It adds no validation passes or network requests. The subsequent Step 7 refinement below preserves a common restriction separately from grouped conditional advice.
 
-### INV — Invalid Flight Plan
+### 4.2.2 Common restriction advisory (Step 7; PR #50 review)
+
+A restriction advisory is not a restriction failure: an existing known-engine result can be amber RST with status Passed. The PR review identified that when the four complete hypothetical results differed, even a restriction advisory identical in every evaluation could be downgraded to a general warning and the restriction field left as Not Checked.
+
+`ConsolidateEngineTypeEvaluations_()` now recognises a common restriction advisory only when:
+
+- every hypothetical evaluation has status Passed;
+- the complete `VF_RESTRICTIONS` field is identical across all four (summary, full detail, failure flag and summary preference);
+- the summary is `Restriction Advisory.` and `FieldIndicatesFailure_()` is false.
+
+The non-identical-result path preserves the common restriction field, prefixes its full explanation with “Applies to all engine types:”, and excludes that confirmed field from conditional advice grouping to avoid duplicating it. If no other advice remains, the warnings field is set to No Warnings. Additional advisory messages are still grouped and reported with the applicable engine types. The existing tag priority selects RST (amber, Passed) from the retained restriction field, even if another warning is also present.
+
+If the restriction fields differ or the advice is limited to a subset of engine types, no common restriction is asserted. The grouped conditional-advice path remains in use. Identical complete results retain the earlier shortcut; failed and pending result handling is unchanged.
+
+`OutputValidationResultToConsole_()` also reports the restriction detail for a Passed RST result in SUMMARY, whether it originates from a known engine type or consolidation. Additional warnings are reported independently rather than being hidden by the RST tag. This is a reporting change for known-engine validation, not a change to its underlying checks.
+
+### 4.2.3 INV — Invalid Flight Plan
 
 The original Step 3 generic failure used ERR. Review identified ambiguity with the existing plugin-error tag. Step 5 introduces a new three-character result, INV, for a *confirmed invalid* flight plan when all hypothetical engine types fail but no common specific failure code can be established. It uses the configured failure colour (red) and the existing `ValidationStatus::Failed`, not a new status.
 
@@ -162,7 +185,7 @@ The original Step 3 generic failure used ERR. Review identified ambiguity with t
 - The default ERR argument of `SetFailed_()` is removed, requiring callers to explicitly provide a mnemonic (or an empty string for recalculation). Current calls supply the argument.
 - Existing invalid-version and exception handling in `OnGetTagItem()`, empty-result ERR fallback and internal field-level error indicators are not globally replaced. ERR remains distinct from successful completion of validation with an invalid flight plan. No additional validation pass, new cache format or network retrieval is introduced.
 
-**Important:** WRN does not necessarily mean that validation passed. The full result distinguishes a passed flight plan with advice from an inconclusive flight plan.
+**Current controller-facing distinctions:** INC (amber) means Inconclusive; WRN (yellow) means Passed with advice in the unknown-engine consolidation path; RST may be amber (Passed with a restriction advisory) or red (Failed restriction); INV (red) means Failed for every engine type without a common specific failure code. ERR remains reserved for internal/plugin error paths. An INC result calls for investigation of the actual engine type, not automatic rejection or acceptance of the plan.
 
 ### 4.3 Worked example — EGPH TLA/N864
 
@@ -171,7 +194,7 @@ A flight plan using TLA6C and the initial route `TLA N864 DCS AKOMU VAMEB NUGRA`
 | Filed EOBT | RFL | P | T | J | E | Consolidated tag | Status |
 |---|---|---|---|---|---|---|---|
 | 0100 | FL310 | OK! | OK! | WRN | OK! | WRN | Passed |
-| 1200 | FL310 | OK! | OK! | RST | OK! | WRN | Inconclusive |
+| 1200 | FL310 | OK! | OK! | RST | OK! | INC | Inconclusive |
 | 1200 | FL320 | OER | OER | RST | OER | INV | Failed |
 | 0100 | FL320 | OER | OER | OER | OER | OER | Failed |
 
@@ -179,7 +202,7 @@ At 0100, validation succeeds regardless of engine type, but the jet assumption c
 
 At 1200, the jet assumption fails while the other assumptions pass. Returning RST unconditionally would assert an engine-dependent failure without knowing the actual engine type. Returning OK! would be equally unjustified.
 
-The warning produced in the second case is:
+With the current presentation, the second case is reported as INC with the following validation explanation (the original 19 December test recorded WRN/Inconclusive before Step 7):
 
 > Engine type unknown. Cannot confirm flight plan validity (P=OK!, T=OK!, J=RST, E=OK!). Confirm the actual engine type.
 
@@ -291,12 +314,13 @@ On 19 December a valid installed configuration with the diagnostics section remo
 | 4b | Introduce session sampling, deduplication, suppression, notification and session reset. |
 | 5 | Replace the generic all-engine-types-failed ERR outcome with INV, retaining common specific failures and existing plugin-error semantics. |
 | 6 | Group identical advisory detail text by applicable engine type in the non-identical-result consolidation path. |
+| 7 | Distinguish Inconclusive using amber INC; preserve identical common restriction advisories as amber RST; report restrictions and any additional warnings independently in SUMMARY. Committed as `c07c81d1`. |
 
 ### Source responsibilities
 
 | Source file | Changes |
 |---|---|
-| `src/analyzeFP.cpp` | Validation orchestration, hypothetical evaluation, consolidation, tag/console handling (including INV colour, mnemonic and explanation), exact-text advisory grouping, session observation and notification. |
+| `src/analyzeFP.cpp` | Validation orchestration, hypothetical evaluation, consolidation, tag/console handling (including INC and INV colours, mnemonics and explanations), exact-text advisory grouping, preservation of common restriction advisories, session observation and notification. |
 | `src/analyzeFP.hpp` | Validation helper declarations, `EngineTypeEvaluation`, inconclusive status, diagnostic state and associated members; remove the default ERR argument of `SetFailed_()`. |
 | `src/PluginConfig.h` | Runtime threshold with default value 5. |
 | `src/PluginConfig.cpp` | Load the effective threshold and include it in startup configuration logging. |
@@ -329,7 +353,9 @@ The four-pass approach increases validation work for unknown engine types. No be
 
 Testing is maintained separately in the [Issue #47 test record](testing/VFPC-Issue-47-Test-Record.md).
 
-As of 19 December 2026:
+### Original acceptance evidence — 19 December 2026 (historical)
+
+These results describe the earlier tag mapping before Step 7. Historical WRN/Inconclusive entries are intentionally retained; they become INC/Inconclusive in the revised implementation.
 
 - Known-engine regression tests and the main unknown-engine validation scenarios have passed in Sweatbox, including the TLA/N864 examples, confirmed GOSAM failures and recovery following flight-plan corrections.
 - Isolated consolidation tests and the configuration parameter tests have passed.
@@ -343,19 +369,42 @@ As of 19 December 2026:
 - Both temporary test modifications were removed and the production diff reviewed (only `src/analyzeFP.cpp` grouping change, no whitespace errors, no temporary marker). The final normal Release DLL at 18:38:14 UTC (`eefdf02a`, `dirty=true` because Step 6 was uncommitted) reproduced all 13 actual-J input records and every final logged validation field of Test A. Zero hypothetical evaluations, systemic warnings or error/critical messages were recorded. All five colleague review observations have been addressed and tested.
 - The production grouping change was committed as `ed7e2f27`, and the implementation/test record checkpoint as `754eafb4`. After an initial startup reported stale build identification, a full Release | Win32 rebuild and redeployment produced the clean startup log `vfpc-20261219185515.log` at 18:55:15 UTC: version 4.1.2, DLL 4.1.2.0, Git `754eafb4f3dec220ec7e3725bc24e95ea730ee1c`, `dirty=false`. Version checking succeeded and shutdown was orderly. This is startup verification of the committed build; the 13-flight functional regression was completed earlier with the identical reviewed code before the grouping change was committed.
 
-### 10.1 Handover and follow-up disposition
+### 10.1 Original handover and follow-up disposition (19–20 December 2026)
 
 The developer agreed to conclude functional testing after the five review observations and final normal-engine regression passed. Additional coverage is documented in the test record (Section 11.3) as non-blocking for colleague review: multi-airport/en-route detector host coverage, same-session unknown-to-known transition, targeted hypothetical route-alternative checks, remaining INV edge cases and deliberately injected internal errors, Log Analyser compatibility and performance. The outstanding coverage is not claimed to have been tested. User-facing validation and troubleshooting documentation, changelog and release notes should be reviewed before public release. The original cause of EuroScope returning unknown is still unconfirmed.
 
-**Review readiness:** all five observations addressed; targeted functional tests complete, both temporary test modifications removed, final known-engine regression passed and clean committed build verified. This is ready for colleague review following final documentation commit and branch push, not approval for public release.
+**Original handover completed:** the five original observations were addressed, targeted functional tests and committed startup verification completed, final records committed as `eea4dd66` and pushed, and [PR #50](https://github.com/VFPC/VFPC-next/pull/50) created. The original changelog and guide updates were committed as `bb62423d` and `a00e5dcb`. The colleague's subsequent review raised two supplementary design points; these are addressed in Step 7. This is not a public release approval.
 
-Before merging or releasing, review the documented follow-up coverage and update user-facing validation-result and troubleshooting guidance and the changelog as appropriate.
+### 10.2 Supplementary PR #50 review — 24 and 30 December 2026
 
-The implementation record and the test record should accompany the pull request for issue #47. This document explains *how and why* the code works; the test record establishes *what has been verified*.
+The reviewer found the known-engine validation split, hypothetical row copies, fingerprint, diagnostic lock/thread usage, explicit SetFailed_ arguments, appended Inconclusive enum and configuration write behaviour consistent with the design. Two design improvements were agreed: a distinct INC tag and preservation of an identical common restriction advisory. Step 7 changes only `src/analyzeFP.cpp`; it does not change validation rules, configuration, SDK, enum numbering, or server data.
+
+| Phase | Scope | Evidence / result |
+|---|---|---|
+| 5A | Known-engine regression, 24 December | All 13 actual J inputs and 39 validation records match the 19 December reference; no hypothetical evaluations. Passed. |
+| 5B | Forced-unknown replay, 30 December | All 13 inputs and 48 assumptions match the earlier forced-unknown reference; only four final WRN/Inconclusive tags change to INC; other recorded fields unchanged. Screenshot confirms amber INC, yellow WRN and red INV; one eight-designator diagnostic. Passed. |
+| 5C | Controlled restriction advisories with engine type forced to ? | EZY9005 common advice → RST/Passed with no warning; EZY218 common advice plus J warning → RST/Passed with separate warning; RYR613 differing advice → WRN/Passed; EZY54PL J-only advice → WRN/Passed. SUMMARY/FULL verified; all nine non-targeted flight plans unchanged. Passed (synthetic advisory inputs; tag colours not independently captured for this run). |
+| 5D | Known-engine advisory reporting | Removed the engine override but retained synthetic advisories; all 13 actual J. Amber RST with restriction detail and separate warning in SUMMARY verified against red RST failures. No systemic diagnostic. Passed. |
+| 6 | Final production-source review and normal regression | Removed all temporary instrumentation; `git grep` and `git diff --check` clean; only the intended 76 insertions and 7 deletions in `src/analyzeFP.cpp`. Rebuilt Release / Win32. All 13 inputs and 39 result records match both previous actual-J baselines; no hypothetical passes, systemic diagnostic or error/critical messages. Passed. |
+
+All five supplementary logs identify Release v4.1.2 / DLL 4.1.2.0, Git `a00e5dcb54669146d98e4bfa5b5abda8a51b3e2c`, `dirty=true`, because the source changes were not yet committed. In the final 30 December run, the dirty working tree contained only the intended production changes, with test instrumentation removed. The developer subsequently committed that reviewed source as `c07c81d1` (confirmed by Git log). No new startup/functional test with a DLL stamped `c07c81d1` is claimed. The separate clean startup at `754eafb4` on 19 December is historical evidence for the original implementation.
+
+The detailed test matrix, log filenames, evidence boundaries and outstanding activities are in the companion test record (Section 11.4). The agreed supplementary test programme is complete. The original cause of the aircraft-data issue is still unconfirmed.
+
+### 10.3 Current review and release disposition (30 December 2026)
+
+- Original PR #50 review is complete subject to the agreed follow-up. The reviewer asked for a quick look at any new Inconclusive tag/colour code before merge. The supplementary commit `c07c81d1` therefore requires that review; the implementation is not yet merged.
+- The original User Guide and changelog were approved and committed, but require updates for INC and preserved advisory RST. The review-draft banner and PDF link must not be mistaken for published release materials; settle final version, PDF placement and release-preparation changes before publication. Release notes remain outstanding.
+- The website guide at vfpcdata.org is a separate publication. As the reviewer noted, its six affected pages need the cumulative 4.1.0/4.1.2 and #47 changes in the website repository, with deployment coordinated at release time. No automated deployment from this repository was identified.
+- Issue #49 is independent of the #50 merge. The next release also includes already-merged #48; the configuration migration/versioning work and its release acceptance remain separate release dependencies. The unrelated Material for MkDocs vulnerability was resolved separately in PR #51.
+- Deferred additional coverage remains documented in the test record Section 11.3, including multi-airport host testing and route-alternative checks. These are not claimed passed and do not block supplementary review.
+- Remaining steps: approve the revised technical records, update the guide/PDF/changelog and Release Readiness Tracker, commit and push the supplementary updates, request the colleague's review, and merge only after the agreed review process. Release preparation and publication are separate.
+
+The implementation record and the test record accompany [PR #50](https://github.com/VFPC/VFPC-next/pull/50). The present document explains *how and why* the code works; the test record establishes *what has been verified*.
 
 ## 11. References
 
 - EuroScope SDK: `src/EuroScopePlugIn.h` and `lib/EuroScopePlugIn.h`, `GetEngineType()`, lines 856–868 at the investigated baseline.
-- Issue #47 implementation patches: Steps 1, 2, 3, 4a, 4b, 5 (INV) and 6 (advisory grouping).
+- Issue #47 implementation patches: Steps 1, 2, 3, 4a, 4b, 5 (INV), 6 (advisory grouping) and Step 7 (supplementary PR #50 changes, `c07c81d1`).
 - [GitHub issue #47](https://github.com/VFPC/VFPC-next/issues/47).
 - [VFPC-Issue-47-Test-Record.md](testing/VFPC-Issue-47-Test-Record.md).

@@ -107,7 +107,8 @@ setting inside it.
   been observed with unknown engine types, provided no known type has been seen.
 - **Positive integer:** use that threshold.
 - **0:** disable only the session-level warning; individual flight-plan
-  handling of unknown engine types remains active.
+  handling of unknown engine types remains active, including INC and INV
+  where applicable.
 
 A missing section or setting uses the default without a configuration warning
 or a rewrite of a valid existing file. Invalid explicit values or a malformed
