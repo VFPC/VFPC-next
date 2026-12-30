@@ -2,10 +2,10 @@
 
 **Document status:** Implementation record — agreed original and supplementary functional testing complete; supplementary source committed; documentation update and supplementary PR review pending\
 **Date:** 19 December 2026; revised 30 December 2026\
-**Repository:** VFPC/VFPC-next  
-**Issue:** [#47 — Investigate unknown engine types returned by EuroScope and their impact on flight plan validation](https://github.com/VFPC/VFPC-next/issues/47)  
-**Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`  
-**Starting commit:** `acdafdc3`  
+**Repository:** VFPC/VFPC-next\
+**Issue:** [#47 — Investigate unknown engine types returned by EuroScope and their impact on flight plan validation](https://github.com/VFPC/VFPC-next/issues/47)\
+**Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`\
+**Starting commit:** `acdafdc3`\
 **Supplementary implementation:** `c07c81d1` — Distinguish inconclusive validation and preserve common restriction advisories\
 **Pull request:** [#50 — Handle unknown EuroScope engine types during flight-plan validation](https://github.com/VFPC/VFPC-next/pull/50)\
 **Companion document:** [Issue #47 test record](testing/VFPC-Issue-47-Test-Record.md)

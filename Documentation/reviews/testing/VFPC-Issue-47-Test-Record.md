@@ -1,8 +1,8 @@
 # Issue #47 – Unknown engine types: test record
 
-**Issue:** [#47 – Investigate unknown engine types returned by EuroScope and their impact on flight plan validation](https://github.com/VFPC/VFPC-next/issues/47)  
-**Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`  
-**Baseline:** `acdafdc3` – Use installed vFPC version in HTTP User-Agent (#48)  
+**Issue:** [#47 – Investigate unknown engine types returned by EuroScope and their impact on flight plan validation](https://github.com/VFPC/VFPC-next/issues/47)\
+**Branch:** `47-investigate-unknown-engine-types-returned-by-euroscope-and-their-impact-on-flight-plan-validation`\
+**Baseline:** `acdafdc3` – Use installed vFPC version in HTTP User-Agent (#48)\
 **Test dates:** 18–19, 24 and 30 December 2026 (UTC)\
 **Overall status:** Agreed original and supplementary functional testing complete; reviewed production source committed as `c07c81d1`. Supplementary PR review and documentation updates pending; not merged or approved for public release.\
 **INV test baseline:** `94a026ab` – Add unknown engine type session diagnostics and test record (local commit; INV changes tested in the working tree).\
