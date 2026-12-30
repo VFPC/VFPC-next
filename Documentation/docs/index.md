@@ -22,13 +22,29 @@ Existing validation failures retain priority over the warning. See
 [Exit Point Diagnostics and Warnings](using-vfpc.md#exit-point-diagnostics-and-warnings)
 for the SUMMARY and FULL messages.
 
+## Unreleased changes (Issue #47)
+
+The next release introduces handling of unknown engine types reported by
+EuroScope without assuming that the aircraft is a jet. vFPC evaluates the
+possible engine types, reports amber **INC** when validity cannot be
+confirmed, and reports red **INV** when all possible types fail without a
+common specific failure code. Common restriction advisories retain amber
+**RST**; general or conditional advice is shown as **WRN** when applicable.
+A session-level aircraft-data diagnostic also helps identify potential
+configuration issues.
+See [Unknown Engine Types](validation-results.md#unknown-engine-types) and
+[All Aircraft Engine Types Are Unknown](troubleshooting.md#all-aircraft-engine-types-are-unknown).
+
 ## Guide Version
 
-This guide applies to **vFPC 4.1.2**.
+The published User Guide PDF covers **vFPC 4.1.2**. The unreleased
+changes described above apply to the proposed next release, not to the
+published 4.1.2 DLL. The release version and date will be confirmed before
+publication.
 
 ## PDF User Guide
 
-- [User Guide for vFPC 4.1.2 (PDF)](downloads/vFPC-User-Guide-v4.1.2.pdf)
+- [Published User Guide for vFPC 4.1.2 (PDF)](downloads/vFPC-User-Guide-v4.1.2.pdf)
 - [Archived User Guide for vFPC 4.1.0 (PDF)](downloads/vFPC-User-Guide-v4.1.0.pdf)
 - [Archived User Guide for vFPC 4.0.0 (PDF)](downloads/vFPC-User-Guide-v4.0.0.pdf)
 

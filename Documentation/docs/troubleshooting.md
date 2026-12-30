@@ -55,6 +55,22 @@ If a result does not appear to agree with the filed flight plan:
 
 If the result still appears incorrect, see [Reporting an Issue](reporting-issues.md).
 
+## An INC Result Is Displayed
+
+An amber **INC** means the validation is complete, but the flight plan passes
+under some engine-type assumptions and fails under others.
+
+1. Select **Show Checks (SUMMARY)** to see the possible outcomes.
+2. Confirm the actual engine type and review the applicable route and
+   restriction information; **Show Checks (FULL)** provides more detail.
+3. If many aircraft have unknown types, check the configuration guidance
+   below and report the issue if it persists.
+
+INC is distinct from yellow WRN (passed with advice), amber RST (passed with
+a restriction advisory) and red INV (all possible engine types fail, without
+a common specific failure code). It is not a plugin error and does not mean
+validation is still loading.
+
 ## An Exit Warning Is Not Shown in the FPL Code
 
 An existing validation failure takes priority over **WRN**. Select
@@ -74,9 +90,40 @@ If no known exit is identified in the extracted list, vFPC instead reports
 will remain in EuroScope's extracted list. See
 [Exit Point Diagnostics and Warnings](using-vfpc.md#exit-point-diagnostics-and-warnings).
 
+## All Aircraft Engine Types Are Unknown
+
+vFPC may automatically display a message in the EuroScope message area, for
+example:
+
+> EuroScope has returned an unknown engine type for all 5 distinct aircraft designators sampled. This may indicate an aircraft data configuration issue. Please check that ICAO_Aircraft.txt is correctly configured.
+
+The warning is generated at most once per connected session when the configured
+threshold is reached and EuroScope has not yet reported a known engine type.
+It counts distinct usable aircraft designators, not individual flights. The
+reported count may exceed the threshold. If a known type is observed before
+notification, the warning is suppressed for the rest of that session. The
+diagnostic resets on disconnect.
+
+This is an indication of a possible aircraft-data configuration issue, not
+proof that `ICAO_Aircraft.txt` is misconfigured or that vFPC is broken.
+
+- Check that the EuroScope aircraft data file `ICAO_Aircraft.txt` is present
+  and correctly configured for your active profile and controller pack.
+- Use **Show Checks (SUMMARY)** or **Show Checks (FULL)** to inspect individual
+  flight-plan results. The session warning does not change their validation.
+- If the warning persists, include the vFPC log and the warning text when
+  [reporting an issue](reporting-issues.md).
+
+The default threshold is five distinct aircraft designators. See
+[Optional Engine-Type Diagnostic Setting](installation.md#optional-engine-type-diagnostic-setting)
+for configuration. Disabling this warning does not disable unknown-engine
+validation.
+
 ## Known Issues
 
-There are currently no known issues.
+The cause of the reported EuroScope session returning unknown engine types
+for all aircraft remains unconfirmed. vFPC accounts for unknown engine types
+and provides the diagnostic described above.
 
 Issues that have been resolved are documented in the release notes.
 

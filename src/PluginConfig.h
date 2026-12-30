@@ -26,6 +26,9 @@ struct PluginConfig {
     std::string header_accept;
     std::string header_content_type;
 
+    // diagnostics (0 disables the systemic warning only)
+    int unknown_engine_type_warning_threshold{ 5 };
+
     //Colours
     COLORREF TAG_GREEN = RGB(0, 190, 0);
     COLORREF TAG_YELLOW = RGB(255, 215, 0);

@@ -2,6 +2,105 @@
 
 This document records significant changes in released versions and planned updates to vFPC.
 
+## Unreleased
+
+The next release version and date have not yet been agreed. Changes from
+[Issue #44](https://github.com/VFPC/VFPC-next/issues/44) have been merged.
+[Issue #47](https://github.com/VFPC/VFPC-next/issues/47) changes in
+[PR #50](https://github.com/VFPC/VFPC-next/pull/50) have completed the agreed
+original and supplementary testing. Independent review of the supplementary
+code changes is complete, with no code issues blocking merge. The final
+documentation changes have been completed; merge remains pending.
+
+### Added
+
+- A new red `INV` (Invalid Flight Plan) result when a flight plan fails
+  validation under every possible engine type but no common specific failure
+  code can be established. `ERR` remains reserved for plugin/internal errors.
+  ([Issue #47](https://github.com/VFPC/VFPC-next/issues/47))
+- A new amber `INC` (Validation Inconclusive) result when an unknown
+  engine type prevents confirmation of flight plan validity. This is
+  distinct from yellow `WRN` (passed with advice), red `INV` (confirmed
+  invalid without a common specific failure code) and `PDG` (pending).
+- A session-level diagnostic when EuroScope returns unknown engine types for
+  at least five distinct usable aircraft designators (by default) and no known
+  engine type has been observed before the warning is issued. The message
+  recommends checking `ICAO_Aircraft.txt`; it indicates a possible aircraft
+  data configuration issue, not a confirmed cause. At most one warning is
+  issued per connected session, with the diagnostic reset on disconnect.
+- The optional `diagnostics.unknown_engine_type_warning_threshold` setting in
+  `vfpc_config.json`. The default is 5; setting it to 0 disables only the
+  session-level warning, not unknown-engine flight-plan validation.
+
+### Fixed
+
+- Flight plans with an unknown engine type (`?`) are now evaluated against
+  each supported engine type (P, T, J and E), without guessing the actual
+  engine type or bypassing engine-dependent restrictions.
+  ([Issue #47](https://github.com/VFPC/VFPC-next/issues/47))
+  - If every evaluation passes without advice, the result is `OK!`.
+  - If every evaluation passes with an identical common restriction
+    advisory, the result retains amber `RST` with status Passed.
+  - If every evaluation passes with other shared or conditional advice,
+    the result is yellow `WRN` with status Passed.
+  - If some evaluations pass and others fail, the result is amber `INC`
+    with status Inconclusive.
+  - If every evaluation fails, a common specific failure code is retained
+    when confirmed; otherwise the result is `INV` with status Failed.
+  - Pending validation remains `PDG`. Identical complete results retain
+    their original result.
+- Identical advisory messages across hypothetical engine types are
+  consolidated in SUMMARY and FULL. Each distinct advisory is reported once,
+  identifying the applicable engine types or stating that it applies to all.
+  Common restriction advice is retained separately rather than repeated in
+  the general warnings.
+- SUMMARY now explains a passed amber `RST` result, including any additional
+  general or conditional warnings, for both known and unknown engine types.
+
+### Changed
+
+- The HTTP User-Agent now uses the installed vFPC version automatically
+  rather than a hard-coded version. The configurable
+  `curl.user_agent_template` supports version substitution.
+  ([Issue #44](https://github.com/VFPC/VFPC-next/issues/44),
+  [PR #48](https://github.com/VFPC/VFPC-next/pull/48))
+- The updated Markdown User Guide explains the new INC and INV results,
+  yellow WRN advisory passes, amber RST advisory passes versus red RST
+  failures, unknown-engine diagnostics and the optional diagnostic
+  configuration setting. The final publication PDF will be generated
+  once the release version has been agreed.
+- The unused Material for MkDocs dependency and obsolete root configuration
+  have been removed in the separate merged
+  [PR #51](https://github.com/VFPC/VFPC-next/pull/51). The active User Guide
+  retains the standard MkDocs theme; the associated Dependabot alert was
+  marked fixed.
+
+### Compatibility and status
+
+- The normal validation checks for known engine types are unchanged.
+  SUMMARY reporting of a passed restriction advisory is improved.
+- Existing valid configuration files without the new diagnostics section or
+  threshold setting use the default of 5 without issuing a missing-setting
+  warning or rewriting the file. Invalid explicit diagnostic values produce
+  a non-fatal configuration warning and use the default.
+- Existing configuration files missing the User-Agent template use the
+  built-in default with a configuration warning. The wider upgrade strategy
+  for configuration files is tracked separately.
+- The broader configuration migration and versioning work
+  ([Issue #49](https://github.com/VFPC/VFPC-next/issues/49)) is separate and
+  is not included in these changes. It remains a release-readiness dependency
+  for the next release carrying the already-merged User-Agent change (#48).
+- The agreed Issue #47 original and supplementary functional and regression
+  testing is complete, including replay of the original reported flight
+  plans and targeted advisory tests. The supplementary implementation was
+  committed as `c07c81d1`; temporary test instrumentation was removed.
+  Supplementary independent review is complete and the revised User Guide,
+  implementation record and test record have been approved. The final
+  documentation changes have been completed; PR integration remains pending.
+  Release notes, version selection and publication remain separate
+  release-readiness activities.
+- vFPC remains a 32-bit (x86) EuroScope plugin.
+
 ## 4.1.2 - 23-11-2026
 
 ### Changed

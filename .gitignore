@@ -149,9 +149,14 @@ build.ninja
 .ninja_log
 
 ############################
-# mkdoc build files
+# Generated documentation
 ############################
+
+# MkDocs generated HTML website
 site/
+
+# Generated PDF guides and review documents
+/Documentation/generated/
 
 ############################
 # Keep important project files

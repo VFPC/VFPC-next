@@ -70,8 +70,11 @@ The **FPL** column within the Departure List displays a short code indicating th
 For example:
 
 - <span class="vfpc-tag vfpc-tag--green">OK!</span> — the flight plan passed validation.
-- <span class="vfpc-tag vfpc-tag--yellow">WRN</span> — advisory information is available.
+- <span class="vfpc-tag vfpc-tag--yellow">WRN</span> — the flight plan passed validation with advisory information.
+- <span class="vfpc-tag vfpc-tag--amber">INC</span> — validation is inconclusive; the actual engine type must be confirmed.
+- <span class="vfpc-tag vfpc-tag--amber">RST</span> — a restriction advisory applies; validation passed. Red RST means a restriction caused validation to fail.
 - <span class="vfpc-tag vfpc-tag--red">RTE</span> — the route requires attention.
+- <span class="vfpc-tag vfpc-tag--red">INV</span> — the flight plan fails validation for every possible engine type; no common specific failure code can be established.
 - <span class="vfpc-tag vfpc-tag--yellow">PDG</span> — validation is pending.
 - <span class="vfpc-tag vfpc-tag--grey">VFR</span> — the flight plan is VFR and is not validated.
 - <span class="vfpc-tag vfpc-tag--grey">OFF</span> — the flight is outside the selected controller scope, checks are disabled, or EuroScope is disconnected.
@@ -120,7 +123,9 @@ EuroScope message window by selecting **Show Checks (SUMMARY)** or
 
 **SUMMARY** displays the principal validation result together with a short
 explanation. This will normally provide sufficient information to understand
-why a flight plan has not validated successfully.
+the result and any required action. For an amber RST result, SUMMARY explains
+the applicable restriction advisory and reports any additional warnings
+separately.
 
 ### Show Checks (FULL)
 
@@ -131,6 +136,8 @@ validation result.
 !!! note
     Validation details are displayed in the EuroScope message window only
     when **Show Checks (SUMMARY)** or **Show Checks (FULL)** is selected.
+    The separate session-level warning about unknown engine types may be
+    displayed automatically; see [Troubleshooting](troubleshooting.md#all-aircraft-engine-types-are-unknown).
 
 ## Exit Point Diagnostics and Warnings
 
@@ -200,6 +207,30 @@ Select **Show Checks (FULL)** and review **Warnings** to see the warning
 alongside the failure. SUMMARY normally explains the principal failure rather
 than displaying every warning. No additional unsolicited console messages are
 generated for these exit diagnostics; use Show Checks to request the details.
+
+## Unknown Engine Types
+
+If EuroScope cannot provide the engine type, vFPC checks the flight plan
+under four possible engine-type assumptions. It does not alter the filed
+aircraft type or assume the aircraft is a jet. Aircraft-specific rules
+continue to apply.
+
+Use the result code and **Show Checks (SUMMARY)** to distinguish the outcomes:
+
+- Amber **INC** means the checks are complete, but some possible engine
+  types pass and others fail. Confirm the actual engine type; do not treat
+  INC as an accepted or rejected flight plan.
+- Yellow **WRN** means validation passed with advice. Check any engine-type
+  conditions before acting on that advice.
+- Amber **RST** means validation passed with a restriction advisory. A
+  restriction advisory confirmed for all engine types is retained, and
+  other warnings are displayed separately.
+- Red **INV** means no possible engine type passes and no common specific
+  failure code can be established. It is not a plugin error.
+
+**Show Checks (FULL)** gives individual check details and overall status.
+See the [Validation Reference](validation-results.md#unknown-engine-types)
+for the possible outcomes.
 
 ## Toggle Override
 

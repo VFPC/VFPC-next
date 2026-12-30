@@ -78,7 +78,7 @@ public:
         auto& alloc = config_doc_.GetAllocator();
 
         warn_unknown_keys_(config_doc_,
-            { "spdlog", "curl", "colours" },
+            { "spdlog", "curl", "colours", "diagnostics" },
             "top-level config");
 
         // --- spdlog section ---
@@ -155,6 +155,33 @@ public:
         if (base.empty() || airport_ep.empty() || version_ep.empty()) {
             log_error("curl.base_url / airport_endpoint / version_endpoint must not be empty");
             return false;
+        }
+
+        // --- diagnostics section (optional for existing installations) ---
+        // Missing settings use the built-in default without a config warning.
+        // Invalid explicit values are defaulted in memory, never on disk.
+        if (config_doc_.HasMember("diagnostics")) {
+            auto& diagnostics = config_doc_["diagnostics"];
+            if (!diagnostics.IsObject()) {
+                add_default_warning(
+                    "Config: invalid 'diagnostics' section. Using built-in defaults.");
+                diagnostics.SetObject();
+            }
+
+            warn_unknown_keys_(diagnostics,
+                { "unknown_engine_type_warning_threshold" },
+                "section 'diagnostics'");
+
+            if (diagnostics.HasMember("unknown_engine_type_warning_threshold")) {
+                auto& threshold = diagnostics["unknown_engine_type_warning_threshold"];
+                if (!threshold.IsInt() || threshold.GetInt() < 0) {
+                    add_default_warning(
+                        "Config: invalid diagnostics.unknown_engine_type_warning_threshold. "
+                        "Expected a non-negative integer (0 disables warning). Using default of " +
+                        std::to_string(kDefaultUnknownEngineTypeWarningThreshold) + ".");
+                    threshold.SetInt(kDefaultUnknownEngineTypeWarningThreshold);
+                }
+            }
         }
 
         // --- colours section ---
@@ -302,6 +329,14 @@ public:
         doc.AddMember("colours", colours, alloc);
 
         // -------------------------------
+        // diagnostics section
+        // -------------------------------
+        rapidjson::Value diagnostics(rapidjson::kObjectType);
+        diagnostics.AddMember("unknown_engine_type_warning_threshold",
+            kDefaultUnknownEngineTypeWarningThreshold, alloc);
+        doc.AddMember("diagnostics", diagnostics, alloc);
+
+        // -------------------------------
         // Write pretty JSON to disk
         // -------------------------------
         std::ofstream ofs(filename);
@@ -401,6 +436,22 @@ public:
     }
 
     // -------------------------------
+    // Diagnostics helpers
+    // -------------------------------
+    int UnknownEngineTypeWarningThreshold() const {
+        if (has_object_member_(config_doc_, "diagnostics")) {
+            const auto& diagnostics = config_doc_["diagnostics"];
+            if (diagnostics.HasMember("unknown_engine_type_warning_threshold")) {
+                const auto& threshold = diagnostics["unknown_engine_type_warning_threshold"];
+                if (threshold.IsInt() && threshold.GetInt() >= 0) {
+                    return threshold.GetInt();
+                }
+            }
+        }
+        return kDefaultUnknownEngineTypeWarningThreshold;
+    }
+
+    // -------------------------------
     // URL builders
     // -------------------------------
 
@@ -445,6 +496,8 @@ public:
     }
 
 private:
+
+    inline static constexpr int kDefaultUnknownEngineTypeWarningThreshold = 5;
 
     inline static constexpr char kDefaultCurlUserAgentTemplate[] =
         "VFPC/{version} (EuroScope)";
