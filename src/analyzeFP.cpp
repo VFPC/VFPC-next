@@ -586,7 +586,13 @@ void CVFPCPlugin::ApplyTagDisplayFromResult_(const ValidationResult& result,
 			: plugin_config_.TAG_AMBER;
 		return;
 	}
-	if (item == "LVL" || item == "OER" || item == "SFX") {
+	// Inconclusive validation requires controller investigation,
+	// but does not establish that the flight plan is invalid.
+	if (item == "INC" ||
+		item == "LVL" ||
+		item == "OER" ||
+		item == "SFX") {
+
 		*pRGB = plugin_config_.TAG_AMBER;
 		return;
 	}
@@ -644,17 +650,36 @@ void CVFPCPlugin::OutputValidationResultToConsole_(const ValidationResult& resul
 
 	switch (result.status) {
 	case ValidationStatus::Inconclusive:
-		SendToConsole("Warning: {}", SummaryDetail_(result, VF_WARNINGS));
+		// Report the reason and conditional advice without implying
+		// that the flight plan has passed with a warning.
+		SendToConsole("Validation: {}", SummaryDetail_(result, VF_WARNINGS));
 		break;
 
 	case ValidationStatus::Passed:
-		if (FieldNeedsAttention_(result, VF_WARNINGS)) {
-			SendToConsole("Warning: {}", SummaryDetail_(result, VF_WARNINGS));
+	{
+		// A passed flight plan can still carry an advisory restriction.
+		// Report it explicitly rather than displaying "All checks passed"
+		// without explaining the amber RST tag.
+		const bool has_restriction_advice =
+			result.itemString == "RST" &&
+			FieldNeedsAttention_(result, VF_RESTRICTIONS);
+
+		if (has_restriction_advice) {
+			SendToConsole("Restrictions: {}",
+				SummaryDetail_(result, VF_RESTRICTIONS));
 		}
-		else {
+
+		// Report any additional warnings independently of restrictions.
+		if (FieldNeedsAttention_(result, VF_WARNINGS)) {
+			SendToConsole("Warning: {}",
+				SummaryDetail_(result, VF_WARNINGS));
+		}
+		else if (!has_restriction_advice) {
 			SendToConsole("All checks passed");
 		}
+
 		break;
+	}
 
 	case ValidationStatus::Failed:
 	{
@@ -754,7 +779,9 @@ std::string CVFPCPlugin::TagMnemonicFromResult_(const ValidationResult& result) 
 		// gate separately supplies VFR for eligible non-IFR plans.
 		return result.itemString == "OFF" ? "OFF" : "VFR";
 	}
-	if (result.status == ValidationStatus::Inconclusive) return "WRN";
+	// Distinguish an unconfirmed validation outcome from a
+	// successfully validated flight plan containing advice.
+	if (result.status == ValidationStatus::Inconclusive) return "INC";
 	if (result.status == ValidationStatus::Failed && result.itemString == "ERR") return "ERR";
 	if (result.status == ValidationStatus::Failed && result.itemString == "INV") return "INV";
 	// Priority order: most important / most actionable first
@@ -786,6 +813,7 @@ std::string CVFPCPlugin::SummaryHeadingFromMnemonic_(const std::string& mnemonic
 	if (mnemonic == "SFX") return "SFX - SID Suffix Validation";
 	if (mnemonic == "RST") return "RST - Restrictions";
 	if (mnemonic == "WRN") return "WRN - Warnings";
+	if (mnemonic == "INC") return "INC - Validation Inconclusive";
 	if (mnemonic == "PDG") return "PDG - Validation Pending";
 	if (mnemonic == "VFR") return "VFR - Not Checked";
 	if (mnemonic == "OK!") return "OK! - Validation Passed";
@@ -2735,6 +2763,18 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
 		});
 	};
 
+	// A restriction advisory can be confirmed independently of
+	// engine type only when every evaluation passes and the
+	// complete restriction result is identical across all four.
+	//
+	// Do not promote differing or engine-dependent restrictions
+	// to a confirmed advisory.
+	const bool common_restriction_advisory =
+		all_passed &&
+		same_field(VF_RESTRICTIONS) &&
+		first.fields[VF_RESTRICTIONS].summary == "Restriction Advisory." &&
+		!FieldIndicatesFailure_(first.fields[VF_RESTRICTIONS]);
+
 	// Identical complete results need no special explanation or warning.
 	bool identical = all_passed || all_failed;
 	for (size_t i = 0; identical && i < VF_FIELD_COUNT; ++i) {
@@ -2774,6 +2814,15 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
 			any_advisory = true;
 
 			for (const auto field : { VF_WARNINGS, VF_RESTRICTIONS }) {
+
+				// A confirmed common restriction will be reported in
+				// VF_RESTRICTIONS. Do not repeat it in the grouped
+				// conditional advisory messages.
+				if (field == VF_RESTRICTIONS &&
+					common_restriction_advisory) {
+					continue;
+				}
+
 				const std::string detail = SummaryDetail_(evaluated, field);
 
 				if (detail.empty()) continue;
@@ -2853,6 +2902,17 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
 				result.fields[i].failure = true;
 			}
 		}
+		else if (field == VF_RESTRICTIONS &&
+			common_restriction_advisory) {
+
+			// Preserve the confirmed advisory as a restriction rather
+			// than downgrading it to a general conditional warning.
+			result.fields[i] = first.fields[i];
+
+			result.fields[i].full =
+				"Applies to all engine types: " +
+				first.fields[i].full;
+		}
 		else if (same_field(i) && !FieldNeedsAttention_(first, field)) {
 			result.fields[i] = first.fields[i];
 		}
@@ -2869,7 +2929,13 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
 
 	if (all_passed) {
 		SetPassed_(result);
-		if (any_advisory) {
+
+		// A common restriction advisory is already represented in
+		// VF_RESTRICTIONS. Create a warning only if other advice
+		// remains, or the existing conditional advisory rules apply.
+		if (any_advisory &&
+			(!common_restriction_advisory ||
+				!conditional_advice.empty())) {
 			const std::string message = "Engine type unknown. All possible engine types pass; "
 				"conditional advice applies (" + outcomes + ").";
 			SetField_(result, VF_WARNINGS, message, message + conditional_advice);
@@ -2902,10 +2968,13 @@ CVFPCPlugin::ValidationResult CVFPCPlugin::ConsolidateEngineTypeEvaluations_(
 		}
 	}
 	else {
+		// The possible engine types produce different validation outcomes.
+		// The evaluation is complete, but flight plan validity cannot
+		// be confirmed until the actual engine type is established.
 		result.ready = true;
 		result.passed = false;
 		result.status = ValidationStatus::Inconclusive;
-		result.itemString = "WRN";
+		result.itemString = "INC";
 		SetField_(result, VF_STATUS, "Inconclusive", "Inconclusive");
 		const std::string message = "Engine type unknown. Cannot confirm flight plan validity (" +
 			outcomes + "). Confirm the actual engine type.";
