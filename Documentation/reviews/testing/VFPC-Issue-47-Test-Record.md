@@ -715,7 +715,7 @@ The developer provided the final screenshot matching these outcomes, then commit
 | `vfpc-20261230152405.log` and `image(20261230-152506).webp` | Phase 6: line 1 build; inputs 41–101; results 45–560; line 561 revalidation; final 13-aircraft departure list. |
 | Developer Git log | `c07c81d1` — Distinguish inconclusive validation and preserve common restriction advisories. |
 
-**Supplementary acceptance conclusion (30 December 2026):** all five planned supplementary phases passed; no additional synthetic or simulator tests are planned for this PR. The existing deferred coverage in Section 11.3 remains explicitly untested and non-blocking for supplementary review. The controller-visible INC and common restriction advisory changes require the colleague's requested quick supplementary code review before merging PR #50. The original aircraft-data configuration cause is still unconfirmed.
+**Supplementary acceptance conclusion (30 December 2026):** All five planned supplementary phases passed; no additional synthetic or simulator tests are planned for this PR. The existing deferred coverage in Section 11.3 remains explicitly untested and non-blocking for merge. The colleague's subsequent supplementary code review confirmed that the INC tag, preservation of common restriction advisories and improved SUMMARY reporting were implemented correctly. No code defects blocking merge were identified. The reviewer is satisfied for PR #50 to be merged once the remaining documentation corrections have been completed. The original aircraft-data configuration cause is still unconfirmed.
 
 ## 12. Handover checklist
 
@@ -743,7 +743,9 @@ The developer provided the final screenshot matching these outcomes, then commit
 - [x] Final regression with unmodified EuroScope engine types: all 13 input rows and complete logged result fields match Test A; zero hypothetical evaluations, systemic warnings or errors.
 - [x] Additional logging/Log Analyser compatibility and performance work explicitly documented as follow-up.
 - [x] Original User Guide/PDF and changelog updates approved, committed and pushed (`a00e5dcb`, `bb62423d`).
-- [ ] Update guide/PDF and changelog to reflect supplementary INC and common restriction advisory behaviour; resolve review-draft/PDF placement and final release preparation.
+- [x] Update and approve the Markdown User Guide and changelog to reflect supplementary INC and common restriction advisory behaviour.
+- [x] Resolve review PDF placement: remove the review PDF from the current tracked documentation and exclude locally generated documentation through `.gitignore`.
+- [ ] Agree the release version, finalise the User Guide and changelog, and generate the final publication PDF.
 - [ ] Prepare release notes and coordinate website guide updates (separate website repository and deployment at release time).
 - [x] Record final build/commit identifier and test evidence (Sections 10–11).
 - [x] Original final technical documentation committed (`eea4dd66`), branch pushed and [PR #50](https://github.com/VFPC/VFPC-next/pull/50) opened.
@@ -754,8 +756,16 @@ The developer provided the final screenshot matching these outcomes, then commit
 - [x] Phase 6 temporary instrumentation removed, final reviewed production source rebuilt and normal EGCC replay matched both references.
 - [x] Supplementary production source committed as `c07c81d1`.
 - [ ] Approve and commit the revised technical records; complete supplementary guide/PDF/changelog updates.
-- [ ] Update the Release Readiness Tracker, push the branch and request the colleague's supplementary code review.
-- [ ] PR #50 merge after review and repository checks; wider release readiness remains separate, including Issue #49 for the release carrying #48.
+- [x] Revised technical records, Markdown User Guide and changelog approved.
+- [x] Supplementary documentation committed as `dd35eefd`.
+- [x] Integrate the latest main branch, resolve Markdown whitespace warnings and verify the strict MkDocs build.
+- [x] Push the supplementary implementation and documentation changes to GitHub; reviewed branch revision `14db119a`.
+- [x] Request and complete the colleague's supplementary independent code review.
+- [x] Supplementary review confirms no code defects blocking merge.
+- [x] Complete the final documentation changes identified by the supplementary independent review.
+- [ ] Update the Release Readiness Tracker.
+- [ ] Merge PR #50 following final repository checks.
+- [ ] Complete separate release-readiness activities, including Issue #49 for the release carrying PR #48.
 
 **Conclusion as at 18 December 2026:** The independent engine-type evaluations and four principal consolidated outcomes (unconditional pass, advisory pass, inconclusive, and specific confirmed failure) are verified in Sweatbox. The generic all-failed ERR outcome had been verified only in the isolated Step 3 harness at this date. The false RST has been eliminated in both TLA tests while retaining the conditional jet advisory and identifying inconclusive validation. The GOSAM tests preserve valid results and confirmed route and direction failures. Recovery from both independent errors is verified. All six known-engine-type regression scenarios are verified with type J, including recovery from three failures, without invoking the hypothetical path. All eight configuration tests and isolated detector checks are reported passed. Additional diagnostics/transition and Log Analyser checks, host warning tests and final regression testing are outstanding. The cause of the original user's unknown engine types remains unconfirmed.
 
@@ -767,4 +777,4 @@ The developer provided the final screenshot matching these outcomes, then commit
 
 **Handover conclusion, 19 December 2026:** The agreed functional testing is complete. Clean committed Release startup at 18:55:15 shows `754eafb4f3dec220ec7e3725bc24e95ea730ee1c` and `dirty=false`. All five observations are addressed with recorded evidence. Additional coverage and public-release work are explicitly documented in Section 11.3 and are not asserted complete. The original final documentation was subsequently committed as `eea4dd66` and pushed, with PR #50 opened and the colleague review received. That review prompted Step 7 (Section 11.4).
 
-**Current handover conclusion, 30 December 2026:** All agreed supplementary functional/regression tests passed and the production source is committed as `c07c81d1`. Technical documentation, guide/PDF, changelog and release tracker updates must be approved and integrated before pushing and requesting the supplementary review. This is not approval to merge or publish the release.
+**Current handover conclusion:** All agreed original and supplementary functional and regression tests have passed. The supplementary production source is committed as `c07c81d1`, and the associated documentation revisions were committed as `dd35eefd`. The supplementary independent review of branch revision `14db119a` is complete, with no code defects blocking merge. The revised technical records, Markdown User Guide and changelog have been approved. Following the final documentation corrections, PR #50 is ready for repository integration through the agreed merge process. The Release Readiness Tracker must be updated to reflect the completed review and subsequent merge. Deferred test coverage remains explicitly documented and is not claimed to have passed. Configuration migration/versioning under Issue #49, release version selection, the final publication PDF, website documentation and release notes remain separate release-readiness activities. Approval to merge PR #50 does not constitute approval for public release.

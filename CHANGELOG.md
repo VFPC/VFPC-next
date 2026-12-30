@@ -8,8 +8,9 @@ The next release version and date have not yet been agreed. Changes from
 [Issue #44](https://github.com/VFPC/VFPC-next/issues/44) have been merged.
 [Issue #47](https://github.com/VFPC/VFPC-next/issues/47) changes in
 [PR #50](https://github.com/VFPC/VFPC-next/pull/50) have completed the agreed
-original and supplementary testing. The supplementary code changes await
-independent review and merge.
+original and supplementary testing. Independent review of the supplementary
+code changes is complete, with no code issues blocking merge. The final
+documentation changes have been completed; merge remains pending.
 
 ### Added
 
@@ -63,10 +64,11 @@ independent review and merge.
   `curl.user_agent_template` supports version substitution.
   ([Issue #44](https://github.com/VFPC/VFPC-next/issues/44),
   [PR #48](https://github.com/VFPC/VFPC-next/pull/48))
-- The proposed User Guide and matching review PDF explain the new INC and
-  INV results, yellow WRN advisory passes, amber RST advisory passes versus
-  red RST failures, unknown-engine diagnostics and the optional diagnostic
-  configuration setting.
+- The updated Markdown User Guide explains the new INC and INV results,
+  yellow WRN advisory passes, amber RST advisory passes versus red RST
+  failures, unknown-engine diagnostics and the optional diagnostic
+  configuration setting. The final publication PDF will be generated
+  once the release version has been agreed.
 - The unused Material for MkDocs dependency and obsolete root configuration
   have been removed in the separate merged
   [PR #51](https://github.com/VFPC/VFPC-next/pull/51). The active User Guide
@@ -92,8 +94,11 @@ independent review and merge.
   testing is complete, including replay of the original reported flight
   plans and targeted advisory tests. The supplementary implementation was
   committed as `c07c81d1`; temporary test instrumentation was removed.
-  Supplementary review, documentation approval and integration, release
-  notes, version selection and publication remain pending.
+  Supplementary independent review is complete and the revised User Guide,
+  implementation record and test record have been approved. The final
+  documentation changes have been completed; PR integration remains pending.
+  Release notes, version selection and publication remain separate
+  release-readiness activities.
 - vFPC remains a 32-bit (x86) EuroScope plugin.
 
 ## 4.1.2 - 23-11-2026

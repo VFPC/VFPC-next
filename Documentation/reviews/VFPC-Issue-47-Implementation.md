@@ -391,14 +391,29 @@ All five supplementary logs identify Release v4.1.2 / DLL 4.1.2.0, Git `a00e5dcb
 
 The detailed test matrix, log filenames, evidence boundaries and outstanding activities are in the companion test record (Section 11.4). The agreed supplementary test programme is complete. The original cause of the aircraft-data issue is still unconfirmed.
 
-### 10.3 Current review and release disposition (30 December 2026)
+### 10.3 Current review and release disposition
 
-- Original PR #50 review is complete subject to the agreed follow-up. The reviewer asked for a quick look at any new Inconclusive tag/colour code before merge. The supplementary commit `c07c81d1` therefore requires that review; the implementation is not yet merged.
-- The original User Guide and changelog were approved and committed, but require updates for INC and preserved advisory RST. The review-draft banner and PDF link must not be mistaken for published release materials; settle final version, PDF placement and release-preparation changes before publication. Release notes remain outstanding.
-- The website guide at vfpcdata.org is a separate publication. As the reviewer noted, its six affected pages need the cumulative 4.1.0/4.1.2 and #47 changes in the website repository, with deployment coordinated at release time. No automated deployment from this repository was identified.
-- Issue #49 is independent of the #50 merge. The next release also includes already-merged #48; the configuration migration/versioning work and its release acceptance remain separate release dependencies. The unrelated Material for MkDocs vulnerability was resolved separately in PR #51.
-- Deferred additional coverage remains documented in the test record Section 11.3, including multi-airport host testing and route-alternative checks. These are not claimed passed and do not block supplementary review.
-- Remaining steps: approve the revised technical records, update the guide/PDF/changelog and Release Readiness Tracker, commit and push the supplementary updates, request the colleague's review, and merge only after the agreed review process. Release preparation and publication are separate.
+- The original and supplementary independent reviews of [PR #50](https://github.com/VFPC/VFPC-next/pull/50) are complete. The reviewer confirmed that the supplementary implementation in `c07c81d1` correctly introduces amber INC, preserves common restriction advisories as amber RST and improves SUMMARY reporting of passed restriction advisories. No code defects blocking merge were identified.
+
+- The supplementary documentation revisions were committed as `dd35eefd`. Following integration of the latest main branch and Markdown whitespace corrections, the independently reviewed branch revision was `14db119a`.
+
+- The revised Markdown User Guide, changelog, implementation record and test record have been approved. The final documentation corrections align these records and the PR description with the completed supplementary implementation, testing and independent review.
+
+- The generated review PDF has been removed from the current tracked documentation. Generated documentation can be retained locally in the ignored `Documentation/generated/` directory. The final publication PDF will be generated once the release version has been agreed.
+
+- The strict MkDocs documentation build passed following integration of the latest main branch. No automated documentation deployment from this repository was identified.
+
+- The website guide at vfpcdata.org remains a separate publication. Its six affected pages require the cumulative v4.1.0, v4.1.2 and Issue #47 updates in the website repository, with deployment coordinated at release time.
+
+- Issue #49 is independent of the PR #50 merge. The next release also includes the already-merged PR #48; configuration migration/versioning and its release acceptance remain separate release dependencies.
+
+- The unrelated Material for MkDocs vulnerability was resolved separately in PR #51, and the associated Dependabot alert has been marked fixed.
+
+- Deferred additional coverage remains documented in the test record, Section 11.3, including multi-airport host testing and route-alternative checks. These activities are not claimed to have passed and are non-blocking for the PR #50 merge.
+
+- Following the final documentation corrections, the remaining PR activity is repository integration through the agreed merge process. No additional code changes or functional regression testing are required as a result of the supplementary review.
+
+- Release version selection, finalisation of the changelog, generation of the publication PDF, website publication, release notes and final release-readiness checks remain separate activities. Approval to merge PR #50 does not constitute approval for public release.
 
 The implementation record and the test record accompany [PR #50](https://github.com/VFPC/VFPC-next/pull/50). The present document explains *how and why* the code works; the test record establishes *what has been verified*.
 
